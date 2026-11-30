@@ -37,7 +37,7 @@
 
 The installer adds Start menu and desktop shortcuts. Notes are kept apart from the app, so uninstalling leaves your notes and settings in place. Windows may show an unknown-publisher warning because the installer is not Windows code-signed; automatic updates are verified with a separate release-signing key.
 
-Prefer a portable copy? Follow the [development steps](#development), then run `Still Notes.exe` from the `Still Notes-win32-x64` folder, keeping its companion files beside it.
+Prefer a portable copy? Follow the [development steps](#development), run `npm run build`, and copy `src-tauri/target/release/Still Notes.exe` anywhere. It is a single file and uses the WebView2 runtime that ships with Windows 11.
 
 > [!NOTE]
 > **Already using Still?** Still Notes is the new name for the same app. The installer upgrades existing installations and shortcuts, keeps the `%APPDATA%\Still` profile and the `com.still.notes` Windows identity, and leaves your notes where they are.
@@ -100,7 +100,7 @@ Installers are always available from [GitHub Releases](https://github.com/tsunso
 <summary><b>How updates are verified</b></summary>
 <br>
 
-Every update must carry a release signature made with the app's Ed25519 key. The app embeds the public key and checks the signed app identity, version, filename, and SHA-512 checksum before downloading, then rehashes the cached installer before installing. Altered or unsigned metadata and modified installers are rejected. Builds that include a Windows publisher also require a valid Authenticode signature.
+Every update must carry a release signature made with the app's Ed25519 key. The app embeds the public key and checks the signed app identity, version, filename, and SHA-512 checksum before downloading, then rehashes the cached installer before installing. Altered or unsigned metadata and modified installers are rejected.
 
 </details>
 
@@ -108,13 +108,13 @@ Every update must carry a release signature made with the app's Ed25519 key. The
 <summary><b>Upgrading from an older version</b></summary>
 <br>
 
-Version 1.6.7 and later use the public `tsunsora/still-notes` feed without GitHub authentication and update automatically without a Windows signing certificate. Versions 1.6.5 and 1.6.6 had automatic updates turned off, and versions up to 1.6.2 used an older authenticated feed. Install the latest version manually once to move onto the automatic channel.
+Version 2.0 moved Still Notes from Electron to Tauri. Version 1.6.7 and later update to it automatically: the new installer removes the Electron copy, keeps your notes, settings, and shortcuts, and starts the new version. Version 1.6.7 and later use the public `tsunsora/still-notes` feed without GitHub authentication and update automatically without a Windows signing certificate. Versions 1.6.5 and 1.6.6 had automatic updates turned off, and versions up to 1.6.2 used an older authenticated feed. Install the latest version manually once to move onto the automatic channel.
 
 </details>
 
 ## Development
 
-Use **Windows** and **Node.js 22** (the version CI uses). Still Notes is built on **Electron**, with Marked for Markdown, DOMPurify for sanitizing, and Material Color Utilities for theming.
+Use **Windows**, **Node.js 22**, and stable **Rust** (the versions CI uses). Still Notes is built on **Tauri 2**: a Rust host in [src-tauri](src-tauri) and the web interface in [src](src), with Marked for Markdown, DOMPurify for sanitizing, and Material Color Utilities for theming.
 
 ```sh
 git clone https://github.com/tsunsora/still-notes.git
@@ -125,16 +125,17 @@ npm start
 
 | Command | Result |
 | --- | --- |
-| `npm test` | Unit tests for the updater, session state, note storage, and relative links |
-| `npm run test:integration` | All UI and integration checks, including audit regressions |
-| `npm run package` | Portable app in `../Still-Windows/Still Notes-win32-x64` |
-| `npm run installer` | Signed installer and update metadata in `../Still-Installer`; needs signing credentials |
+| `npm start` | Runs the app from source |
+| `npm test` | Unit tests: Rust (updater, session state, note storage, paths) and relative links |
+| `npm run test:integration` | All UI and integration checks; first run `npm run build:frontend` and `cargo build --features test-hooks --manifest-path src-tauri/Cargo.toml` |
+| `npm run build` | The app and its installer under `src-tauri/target/release` |
+| `npm run prepare-release` | Copies the installer to `release/` and writes `latest.yml` |
 
 <details>
 <summary><b>Individual checks</b></summary>
 <br>
 
-Run these on Windows with dependencies installed. Set `STILL_EXE` to a packaged executable to test a build.
+Run these on Windows after building with test hooks as above. They drive the app's WebView2 window through Playwright. Set `STILL_EXE` to test another executable.
 
 | Command | Covers |
 | --- | --- |
@@ -144,12 +145,12 @@ Run these on Windows with dependencies installed. Set `STILL_EXE` to a packaged 
 | `node tests/repositories.cjs` | Switching and removing notebooks |
 | `node tests/folders.cjs` | Folder animation, icons, and reduced motion |
 | `node tests/identity.cjs` | Reuse of the existing Still profile |
-| `node tests/update-close.cjs` | Save handshakes before close and restart, with a simulated installer |
-| `node tests/unsigned-updates.cjs` | Automatic checks in installed builds without Windows signing |
+| `node tests/update-close.cjs` | Save handshakes before close and restart against a local signed feed, and rejection of wrong-key or wrong-checksum releases |
+| `node tests/unsigned-updates.cjs` | Automatic and manual update checks and their timing |
 | `node tests/appearance.cjs` | Material color roles, theme modes, palette styles, pure black, color swatches, the Settings dialog, and persistence |
-| `node tests/github-feed.cjs` | Optional live feed and signature check; needs `STILL_EXE` set to an installer-built executable |
+| `node tests/github-feed.cjs` | Optional live feed and signature check; needs `STILL_EXE` set to a test-hooks build |
 
-The live-feed check never installs anything. It checks metadata and signatures only, unless `STILL_FEED_DOWNLOAD_TEST=1` is set, in which case it also downloads and verifies the installer in an isolated cache.
+Each test opens a real window that takes focus, so don't type while the suite runs. The live-feed check never installs anything. It checks metadata and signatures only, unless `STILL_FEED_DOWNLOAD_TEST=1` is set, in which case it also downloads and verifies the installer in an isolated cache.
 
 </details>
 
@@ -159,11 +160,10 @@ The live-feed check never installs anything. It checks metadata and signatures o
 
 1. Update the version in `package.json` and `package-lock.json`, and edit [RELEASE-NOTES.md](RELEASE-NOTES.md).
 2. Keep `STILL_UPDATE_SIGNING_KEY` set as a repository secret holding the Ed25519 private key that matches [src/update-public-key.pem](src/update-public-key.pem). The private key must stay out of the repository, with a protected backup. For local signing, point `STILL_UPDATE_SIGNING_KEY_FILE` at the private PEM file.
-3. Optionally set `WIN_CSC_LINK` (a certificate path or base64 PFX) and `WIN_CSC_KEY_PASSWORD` for Windows Authenticode signing. When set, the workflow also requires valid executable signatures and publisher metadata.
-4. Push a matching `vVERSION` tag. The [release workflow](.github/workflows/release.yml) checks the version, runs unit and integration tests, builds the installer, signs and verifies its update metadata and checksum, and publishes a complete release through a draft. A missing key, an invalid signature, or a checksum mismatch stops publication.
-5. To publish by hand, run `npm run installer`, then `npm run sign-update` with the release key configured. Upload **all five** files together: `Still-Notes-Setup-VERSION.exe`, its `.exe.blockmap`, its `.exe.sig`, `latest.yml`, and `SHA256SUMS.txt`, as a stable release tagged `vVERSION`.
+3. Push a matching `vVERSION` tag. The [release workflow](.github/workflows/release.yml) checks the version, runs unit and integration tests, builds the installer, signs and verifies its update metadata and checksum, and publishes a complete release through a draft. A missing key, an invalid signature, or a checksum mismatch stops publication.
+4. To publish by hand, run `npm run build`, `npm run prepare-release`, then `npm run sign-update` with the release key configured. Upload **all four** files from `release/` together: `Still-Notes-Setup-VERSION.exe`, its `.exe.sig`, `latest.yml`, and `SHA256SUMS.txt`, as a stable release tagged `vVERSION`.
 
-The update feed needs `latest.yml` plus the matching installer signature and checksum. Windows code signing is optional; release signing is always required for automatic updates. Once Windows publisher metadata has shipped, later updates to those installations must use a matching certificate. Local builds never publish automatically, and portable development builds don't update.
+The update feed needs `latest.yml` plus the matching installer signature and checksum. Release signing is always required for automatic updates; both Tauri builds and Electron-era installs verify it. Local builds never publish automatically, and portable development builds don't update.
 
 > [!WARNING]
 > Don't replace the embedded release public key without a migration plan. Existing installations trust that key and reject signatures made with any other.

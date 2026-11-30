@@ -1,7 +1,7 @@
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const UPDATE_FEED=Object.freeze({provider:'github',owner:'tsunsora',repo:'still-notes',private:false});
 const APP_ID='com.still.notes';
-const publicKey=crypto.createPublicKey(fs.readFileSync(path.join(__dirname,'update-public-key.pem')));
+const publicKey=crypto.createPublicKey(fs.readFileSync(path.join(__dirname,'..','src','update-public-key.pem')));
 const invalid=()=>Object.assign(Error('Update release verification failed.'),{code:'ERR_UPDATER_INVALID_RELEASE_SIGNATURE'});
 
 function releaseDetails(info){
