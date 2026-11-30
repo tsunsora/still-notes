@@ -1,4 +1,4 @@
-const {_electron:electron}=require('playwright');
+const {launch:start,stopWin32}=require('./tauri-app.cjs');
 const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:os'),assert=require('node:assert/strict');
 (async()=>{
  const temp=await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(),'still-session-'))),data=path.join(temp,'profile'),a=path.join(temp,'Alpha'),b=path.join(temp,'Beta');
@@ -7,16 +7,16 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
  await fs.writeFile(path.join(a,'Projects','Nested','Deep.md'),Array.from({length:180},(_,i)=>`Paragraph ${i}: A long note to restore the reading position.\n\n`).join(''));
  await fs.writeFile(path.join(a,'Reference','Links.md'),'Reference links');await fs.writeFile(path.join(b,'Other.md'),'Other workspace');
  await fs.writeFile(path.join(data,'settings.json'),JSON.stringify({root:a,last:path.join('Projects','Nested','Deep.md')}));
- const env={...process.env,STILL_TEST_DATA:data};delete env.ELECTRON_RUN_AS_NODE;
- const options=process.env.STILL_EXE?{executablePath:process.env.STILL_EXE,env}:{args:[path.resolve(__dirname,'..')],env};
  let app,page;
- const launch=async()=>{app=await electron.launch(options);page=await app.firstWindow();await page.waitForFunction(()=>document.querySelector('#note-title').value==='Deep');};
- const close=async()=>{await page.locator('#close').click();await app.waitForEvent('close');};
+ const launch=async()=>{app=await start({STILL_TEST_DATA:data});page=app.page;await page.waitForFunction(()=>document.querySelector('#note-title').value==='Deep');};
+ const close=async()=>{await page.locator('#close').click();await app.waitExit();};
  const folder=name=>page.locator(`.tree-row[data-path="${name}"] .tree-open`);
- const normalBounds=()=>app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].getNormalBounds());
+ // Window state comes from Win32: the restore-down (normal) bounds and the show state.
+ const normalBounds=async()=>(await app.win()).normal;
+ const isMaximized=async()=>(await app.win()).maximized;
  try{
   await launch();
-  await app.evaluate(({BrowserWindow,screen})=>{const area=screen.getPrimaryDisplay().workArea;BrowserWindow.getAllWindows()[0].setBounds({x:area.x+30,y:area.y+35,width:Math.min(960,area.width-60),height:Math.min(680,area.height-70)});});
+  {const area=(await app.win()).workArea;await app.win('setBounds',{x:area.x+30,y:area.y+35,width:Math.min(960,area.width-60),height:Math.min(680,area.height-70)});}
   const normal=await normalBounds();
   await folder('Reference').click();await folder('Projects').click();
   assert.equal(await folder('Projects').getAttribute('aria-expanded'),'false');
@@ -29,7 +29,7 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
   await close();
 
   await launch();
-  assert.equal(await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].isMaximized()),true);
+  assert.equal(await isMaximized(),true);
   assert.deepEqual(await normalBounds(),normal,'Maximizing must retain the restore-down bounds');
   await page.waitForFunction(scroll=>document.querySelector('#writing-area').scrollTop===scroll,view.scroll);
   assert.equal(await page.locator('#preview').isVisible(),true);
@@ -46,7 +46,7 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
 
   // Each repository keeps its own tree and reading position; delayed writes
   // carrying the previous repository ID must not overwrite the current one.
-  await page.locator('#open-folder').click();await app.evaluate(({dialog},b)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[b]});},b);await page.locator('#repository-add').click();
+  await page.locator('#open-folder').click();await page.locator('#repository-add').click();await app.pickFolder(b);
   await page.waitForFunction(()=>document.querySelector('#note-title').value==='Other');await folder('Work').click();
   for(const deadline=Date.now()+5000;;){const result=await page.evaluate(()=>window.still.init());if(result.value.session?.expanded.includes('Work'))break;assert(Date.now()<deadline,'The Beta session should be saved while the app is open');await page.waitForTimeout(50);}
   await page.evaluate(a=>window.still.preferences({workspaceRoot:a,session:{expanded:['Wrong folder']}}),a);
@@ -61,16 +61,16 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
   await page.locator('.tree-row[data-path="Reference"]').click({button:'right'});await page.getByRole('menuitem',{name:'Rename',exact:true}).click();await page.locator('#modal-input').fill('Resources');await page.locator('#modal-submit').click();
   await folder('Resources').waitFor();assert.equal(await folder('Resources').getAttribute('aria-expanded'),'true');assert.equal(await folder('Projects').getAttribute('aria-expanded'),'false');
   await close();await launch();
-  assert.equal(await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].isMaximized()),false);assert.deepEqual(await normalBounds(),normal);
+  assert.equal(await isMaximized(),false);assert.deepEqual(await normalBounds(),normal);
   assert.equal(await page.locator('#sidebar').isVisible(),true);assert.equal(await folder('Resources').getAttribute('aria-expanded'),'true');assert.equal(await folder('Projects').getAttribute('aria-expanded'),'false');
   await page.waitForFunction(scroll=>document.querySelector('#writing-area').scrollTop===scroll,view.scroll);
 
   // Closing from the taskbar while minimized preserves the preceding window
   // mode and normal bounds, but the next launch must be visible.
   await page.getByRole('button',{name:'Maximize',exact:true}).click();await page.getByRole('button',{name:'Restore down',exact:true}).waitFor();
-  await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].minimize());await new Promise(resolve=>setTimeout(resolve,150));
-  await Promise.all([app.waitForEvent('close'),app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].close())]);
-  await launch();assert.equal(await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].isMaximized()),true);assert.equal(await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].isMinimized()),false);assert.deepEqual(await normalBounds(),normal);
+  assert.equal((await app.win('minimize')).minimized,true);await new Promise(resolve=>setTimeout(resolve,150));
+  await app.win('close');await app.waitExit();
+  await launch();{const shown=await app.win();assert.equal(shown.maximized,true);assert.equal(shown.minimized,false);assert.equal(shown.visible,true);assert.deepEqual(shown.normal,normal);}
   console.log('PASS: window bounds/maximize/restore-down/minimize, sidebar width/visibility, per-repository expansion/selection, active note, Read mode, cursor/scroll, stale-write isolation, renamed folders.');
- }finally{await app?.close().catch(()=>{});await fs.rm(temp,{recursive:true,force:true});}
+ }finally{await app?.close().catch(()=>app.kill());stopWin32();await fs.rm(temp,{recursive:true,force:true}).catch(()=>{});}
 })().catch(error=>{console.error(error);process.exitCode=1;});

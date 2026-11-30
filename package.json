@@ -1,67 +1,29 @@
 {
   "name": "still-notes",
   "productName": "Still Notes",
-  "version": "1.9.0",
+  "version": "2.0.0",
   "description": "A quiet space for Markdown notes",
-  "main": "src/main.cjs",
   "author": "Still Notes",
   "license": "MIT",
   "scripts": {
-    "start": "electron .",
-    "package": "electron-packager . \"Still Notes\" --platform=win32 --arch=x64 --out=../Still-Windows --overwrite --asar --icon=src/icon.ico --ignore=tests --ignore=README.md --ignore=docs",
-    "installer": "electron-builder --win nsis --x64 --publish never",
+    "build:frontend": "node scripts/build-frontend.cjs",
+    "start": "tauri dev",
+    "build": "tauri build",
     "sign-update": "node scripts/sign-update.cjs",
-    "test": "node --test tests/updater.test.cjs tests/update-trust.test.cjs tests/session-state.test.cjs tests/note-storage.test.cjs tests/note-links.test.cjs",
-    "test:integration": "node tests/regressions.cjs && node tests/ui.cjs && node tests/session.cjs && node tests/repositories.cjs && node tests/folders.cjs && node tests/identity.cjs && node tests/update-close.cjs && node tests/unsigned-updates.cjs && node tests/appearance.cjs"
+    "test": "node --test tests/note-links.test.cjs && cargo test --manifest-path src-tauri/Cargo.toml",
+    "test:integration": "node tests/run-integration.cjs",
+    "prepare-release": "node scripts/prepare-release.cjs"
   },
   "dependencies": {
     "@material/material-color-utilities": "0.4.0",
     "dompurify": "3.4.17",
-    "electron-updater": "6.8.9",
     "marked": "18.0.13"
   },
   "devDependencies": {
-    "@electron/packager": "^20.3.0",
     "@material-design-icons/svg": "^0.14.15",
-    "electron": "44.9.3",
-    "electron-builder": "26.15.3",
+    "@tauri-apps/cli": "^2.13.0",
     "js-yaml": "4.3.2",
     "playwright": "^1.58.0",
     "sharp": "^0.35.5"
-  },
-  "build": {
-    "forceCodeSigning": false,
-    "appId": "com.still.notes",
-    "productName": "Still Notes",
-    "publish": {
-      "provider": "github",
-      "owner": "tsunsora",
-      "repo": "still-notes",
-      "private": false,
-      "releaseType": "release"
-    },
-    "directories": {
-      "output": "../Still-Installer"
-    },
-    "files": [
-      "src/**/*",
-      "package.json"
-    ],
-    "win": {
-      "target": [
-        "nsis"
-      ],
-      "icon": "src/icon.ico",
-      "verifyUpdateCodeSignature": true
-    },
-    "nsis": {
-      "oneClick": false,
-      "perMachine": false,
-      "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true,
-      "createStartMenuShortcut": true,
-      "deleteAppDataOnUninstall": false,
-      "artifactName": "Still-Notes-Setup-${version}.${ext}"
-    }
   }
 }

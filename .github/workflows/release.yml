@@ -21,11 +21,20 @@ jobs:
         with:
           node-version: '22'
           cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
       - run: npm ci
       - name: Check version matches release tag
         run: node -e "if(process.env.GITHUB_REF_NAME !== 'v'+require('./package.json').version) process.exit(1)"
       - run: npm test
-      - run: npm run test:integration
+      - name: Integration tests
+        run: |
+          npm run build:frontend
+          cargo build --features test-hooks --manifest-path src-tauri/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run test:integration
       - name: Require update signing key
         env:
           STILL_UPDATE_SIGNING_KEY: ${{ secrets.STILL_UPDATE_SIGNING_KEY }}
@@ -34,42 +43,24 @@ jobs:
             Write-Error "Configure STILL_UPDATE_SIGNING_KEY before publishing automatic updates."
             exit 1
           }
-      - name: Build installer and update metadata
-        env:
-          WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
-          WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+      - name: Build installer
         run: |
-          if ($env:WIN_CSC_LINK) { npm run installer -- --config.forceCodeSigning=true }
-          else { npm run installer }
+          npm run build
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run prepare-release
       - name: Sign update release
         env:
           STILL_UPDATE_SIGNING_KEY: ${{ secrets.STILL_UPDATE_SIGNING_KEY }}
         run: npm run sign-update
       - name: Verify release artifacts
-        env:
-          WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
-        run: |
-          $version = node -p "require('./package.json').version"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          npm run sign-update -- --verify
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          if ($env:WIN_CSC_LINK) {
-            $files = @("../Still-Installer/Still-Notes-Setup-$version.exe", "../Still-Installer/win-unpacked/Still Notes.exe")
-            foreach ($file in $files) {
-              $signature = Get-AuthenticodeSignature -LiteralPath $file
-              if ($signature.Status -ne 'Valid') { throw "Publisher signature verification failed: $file" }
-            }
-            $config = Get-Content -Raw -LiteralPath "../Still-Installer/win-unpacked/resources/app-update.yml"
-            if ($config -notmatch '(?m)^publisherName:') { throw "The signed build must pin a publisher." }
-          }
+        run: npm run sign-update -- --verify
       - name: Publish complete release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $version = node -p "require('./package.json').version"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $installer = "../Still-Installer/Still-Notes-Setup-$version.exe"
-          gh release create "$env:GITHUB_REF_NAME" "$installer" "${installer}.blockmap" "${installer}.sig" "../Still-Installer/latest.yml" "../Still-Installer/SHA256SUMS.txt" --verify-tag --draft --title "Still Notes $version" --notes-file RELEASE-NOTES.md
+          $installer = "release/Still-Notes-Setup-$version.exe"
+          gh release create "$env:GITHUB_REF_NAME" "$installer" "${installer}.sig" "release/latest.yml" "release/SHA256SUMS.txt" --verify-tag --draft --title "Still Notes $version" --notes-file RELEASE-NOTES.md
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           gh release edit "$env:GITHUB_REF_NAME" --draft=false --latest

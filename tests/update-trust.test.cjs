@@ -1,6 +1,6 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),crypto=require('node:crypto');
 const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:os');
-const {releaseDetails,signingPayload,verifyReleaseSignature,verifyReleaseTrust,verifyDownloadedRelease,hashFile}=require('../src/update-trust.cjs');
+const {releaseDetails,signingPayload,verifyReleaseSignature,verifyReleaseTrust,verifyDownloadedRelease,hashFile}=require('../scripts/update-trust.cjs');
 const keys=crypto.generateKeyPairSync('ed25519');
 function fixture(){
  const contents=Buffer.from('Test installer'),sha512=crypto.createHash('sha512').update(contents).digest('base64');

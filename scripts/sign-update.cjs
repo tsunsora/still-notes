@@ -1,8 +1,8 @@
 const fs=require('node:fs/promises'),path=require('node:path'),crypto=require('node:crypto');
 const yaml=require('js-yaml');
-const {releaseDetails,signingPayload,verifyReleaseSignature,verifyDownloadedRelease,hashFile}=require('../src/update-trust.cjs');
+const {releaseDetails,signingPayload,verifyReleaseSignature,verifyDownloadedRelease,hashFile}=require('./update-trust.cjs');
 (async()=>{
- const verify=process.argv.includes('--verify'),directory=path.resolve(process.argv.find((arg,index)=>index>1&&arg!=='--verify')||path.join(__dirname,'..',require('../package.json').build.directories.output));
+ const verify=process.argv.includes('--verify'),directory=path.resolve(process.argv.find((arg,index)=>index>1&&arg!=='--verify')||path.join(__dirname,'..','release'));
  const info=yaml.load(await fs.readFile(path.join(directory,'latest.yml'),'utf8'));
  if(info.version!==require('../package.json').version)throw Error('Release metadata does not match the application version.');
  const details=releaseDetails(info),installer=path.join(directory,details.file),signatureFile=installer+'.sig';
