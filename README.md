@@ -20,13 +20,6 @@
   <a href="https://github.com/tsunsora/still-notes/issues">Report an issue</a>
 </p>
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="docs/screenshot-light.png">
-    <img src="docs/screenshot-dark.png" width="880" alt="Still Notes showing a garden note in Read mode, with a folder sidebar on the left">
-  </picture>
-</p>
-
 ## At a glance
 
 - **Plain Markdown.** Write and preview headings, lists, tasks, links, quotes, code blocks, and tables.
@@ -35,17 +28,6 @@
 - **Several notebooks.** Switch between local folders; each remembers its own session.
 - **Picks up where you left off.** Window, sidebar, open note, reading position, and text selection.
 - **Material color.** Light, dark, or system theme, with a Material 3 palette generated from your Windows accent color or one of six presets, in any of eight palette styles. Dark mode can go pure black.
-
-<table>
-  <tr>
-    <td width="50%"><img src="docs/screenshot-write.png" alt="Write mode with the Markdown formatting bar, in a light green theme"></td>
-    <td width="50%"><img src="docs/screenshot-appearance.png" alt="The Settings dialog with theme mode, pure black, color swatches, palette styles, and updates"></td>
-  </tr>
-  <tr>
-    <td align="center"><sub>Write mode, light theme with the Moss color</sub></td>
-    <td align="center"><sub>Settings, dark theme with the Clay color</sub></td>
-  </tr>
-</table>
 
 ## Install
 
