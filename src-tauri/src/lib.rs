@@ -1025,8 +1025,18 @@ pub fn run() {
                 .background_color(if dark { tauri::window::Color(0x17, 0x1c, 0x1e, 0xff) } else { tauri::window::Color(0xf5, 0xfa, 0xfc, 0xff) })
                 .disable_drag_drop_handler()
                 .inner_size(1220.0, 820.0)
-                .on_navigation(|url| url.scheme() == "tauri" || url.host_str() == Some("tauri.localhost"))
-                .build()?;
+                .on_navigation(|url| url.scheme() == "tauri" || url.host_str() == Some("tauri.localhost"));
+            // Integration tests attach over the DevTools protocol. WebView2 doesn't
+            // always honor WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS once the app passes
+            // its own arguments, so test builds pass the port here, keeping wry's defaults.
+            #[cfg(feature = "test-hooks")]
+            let win = match std::env::var("STILL_TEST_DEBUG_PORT") {
+                Ok(port) if port.parse::<u16>().is_ok() => win.additional_browser_args(&format!(
+                    "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port={port}"
+                )),
+                _ => win,
+            };
+            let win = win.build()?;
             restore_window(&win, &shared);
             shared.maximized.store(false, Ordering::SeqCst);
 

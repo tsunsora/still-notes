@@ -104,15 +104,18 @@ async function launch(env={}){
  const port=await freePort();
  // An undefined value removes that variable from the inherited environment.
  const merged={...process.env,...env};for(const key of Object.keys(merged))if(merged[key]===undefined)delete merged[key];
- const child=spawn(exe,[],{env:{...merged,WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:`--remote-debugging-port=${port}`,...(env.STILL_TEST_DATA&&!env.WEBVIEW2_USER_DATA_FOLDER?{WEBVIEW2_USER_DATA_FOLDER:path.join(env.STILL_TEST_DATA,"webview")}:{})},stdio:['ignore','inherit','inherit']});
+ const child=spawn(exe,[],{env:{...merged,STILL_TEST_DEBUG_PORT:String(port),...(env.STILL_TEST_DATA&&!env.WEBVIEW2_USER_DATA_FOLDER?{WEBVIEW2_USER_DATA_FOLDER:path.join(env.STILL_TEST_DATA,"webview")}:{})},stdio:['ignore','inherit','inherit']});
  const exited=new Promise(resolve=>child.once('exit',code=>resolve(code)));
  let browser;
- for(let i=0;i<150&&!browser;i++){try{browser=await chromium.connectOverCDP(`http://127.0.0.1:${port}`);}catch{await new Promise(r=>setTimeout(r,100));}}
- if(!browser){child.kill();throw Error('Still Notes did not start.');}
+ // CI runners start WebView2 cold, so allow 30 s for each stage, and stop the
+ // app if launching fails so the test process can exit.
+ const fail=message=>{child.kill();browser?.close().catch(()=>{});throw Error(message);};
+ for(let i=0;i<300&&!browser;i++){try{browser=await chromium.connectOverCDP(`http://127.0.0.1:${port}`);}catch{await new Promise(r=>setTimeout(r,100));}}
+ if(!browser)fail('Still Notes did not start.');
  let page;
- for(let i=0;i<100&&!page;i++){page=browser.contexts().flatMap(c=>c.pages()).find(p=>p.url().includes('index.html'));if(!page)await new Promise(r=>setTimeout(r,100));}
- if(!page)throw Error('The Still Notes window did not open.');
- await page.waitForFunction(()=>window.still&&document.readyState==='complete');
+ for(let i=0;i<300&&!page;i++){page=browser.contexts().flatMap(c=>c.pages()).find(p=>p.url().includes('index.html'));if(!page)await new Promise(r=>setTimeout(r,100));}
+ if(!page)fail('The Still Notes window did not open.');
+ await page.waitForFunction(()=>window.still&&document.readyState==='complete',null,{timeout:30000}).catch(()=>fail('The Still Notes page did not load.'));
  // Playwright emulates a light color scheme by default; let the page see the native window theme.
  await page.emulateMedia({colorScheme:null});
  const waitExit=async(ms=10000)=>{const code=await Promise.race([exited,new Promise(r=>setTimeout(()=>r('timeout'),ms))]);if(code==='timeout'){child.kill();throw Error('Still Notes did not close.');}await browser.close().catch(()=>{});return code;};
