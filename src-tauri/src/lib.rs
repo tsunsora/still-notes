@@ -3,6 +3,7 @@
 //! replies the renderer has always used.
 
 mod paths;
+mod search;
 mod session;
 mod storage;
 mod updates;
@@ -554,6 +555,38 @@ fn dispatch(shared: &Arc<Shared>, name: &str, args: &[Value]) -> Result<Value> {
             }
             shared.finish_close();
             return Ok(Value::Null);
+        }
+        "search-index" => {
+            // Read the list under the lock, then the files without it.
+            let notebooks: Vec<(String, bool, Value)> = {
+                let core = shared.core.lock().unwrap();
+                let root = core.root.to_lowercase();
+                let workspaces = core.settings.get("workspaces").cloned().unwrap_or(Value::Null);
+                let mut folders = core.repositories();
+                if !root.is_empty() && !folders.iter().any(|f| f.to_lowercase() == root) {
+                    folders.push(core.root.clone());
+                }
+                folders
+                    .into_iter()
+                    .map(|folder| {
+                        let icons: Map<String, Value> = workspaces[hash(&folder.to_lowercase())]["icons"]
+                            .as_array()
+                            .map(|pairs| pairs.iter().filter_map(|p| Some((p.get(0)?.as_str()?.to_string(), p.get(1)?.clone()))).collect())
+                            .unwrap_or_default();
+                        let current = !root.is_empty() && folder.to_lowercase() == root;
+                        (folder, current, Value::Object(icons))
+                    })
+                    .collect()
+            };
+            let mut budget = search::Budget::default();
+            let mut result = Vec::new();
+            for (folder, current, icons) in notebooks {
+                let path = Path::new(&folder);
+                let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| folder.clone());
+                let notes = search::collect(path, &mut budget);
+                result.push(json!({"root": folder, "name": name, "current": current, "available": path.is_dir(), "icons": icons, "notes": notes}));
+            }
+            return Ok(json!(result));
         }
         "choose" => {
             let mut dialog = shared.app.dialog().file().set_title("Open a notes folder");

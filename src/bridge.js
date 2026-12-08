@@ -4,7 +4,7 @@
 (()=>{
  const {core,event}=window.__TAURI__;
  const call=(name,args)=>core.invoke('call',{name,args}).catch(error=>({ok:false,error:String(error?.message||error)}));
- const names=['init','choose','switch-repository','remove-repository','read','write','create','rename','move','place','set-icon','preferences','trash','reveal','external','window','window-state','ready-close','update-state','check-updates','resume-updates','install-update'];
+ const names=['init','choose','switch-repository','remove-repository','read','write','create','rename','move','place','set-icon','preferences','trash','reveal','external','window','window-state','ready-close','update-state','check-updates','resume-updates','install-update','search-index'];
  const still=Object.fromEntries(names.map(name=>[name,(...args)=>call(name,args)]));
  const LIMIT=8*1024*1024;
  const base64=file=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).slice(String(reader.result).indexOf(',')+1));reader.onerror=()=>reject(reader.error);reader.readAsDataURL(file);});

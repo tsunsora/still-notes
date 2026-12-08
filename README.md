@@ -25,6 +25,7 @@
 - **Plain Markdown.** Write and preview headings, lists, tasks, links, quotes, code blocks, and tables.
 - **Saves on its own.** After a short pause, before you switch notes, and before closing.
 - **A familiar sidebar.** Folders, drag-and-drop, note icons, and keyboard shortcuts.
+- **Search everything.** `Ctrl+K` finds notes by title, folder, text, or link address across all your notebooks.
 - **Several notebooks.** Switch between local folders; each remembers its own session.
 - **Picks up where you left off.** Window, sidebar, open note, reading position, and text selection.
 - **Material color.** Light, dark, or system theme, with a Material 3 palette generated from your Windows accent color or one of six presets, in any of eight palette styles. Dark mode can go pure black.
@@ -50,6 +51,7 @@ Prefer a portable copy? Follow the [development steps](#development), run `npm r
 | --- | --- |
 | **Create** | Right-click the sidebar, a folder, or a note to create there. `Ctrl+N` and `Ctrl+Shift+N` use the selected folder; click **Notes** above the tree to return to the top level. Names starting with a dot are rejected, since those would be hidden. |
 | **Rename or move** | Edit a note's title, or use its three-dot menu. Deleting sends a note or folder to the Recycle Bin. |
+| **Search** | Press `Ctrl+K` (or `Ctrl+P`, `Ctrl+Shift+F`), or click **Search** at the top of the sidebar. Type any words, in any order: notes match by title, folder, notebook, text, and link addresses, across every saved notebook. Matching lines are listed under each note; `Enter` opens the note at that line, and `Shift+Enter` or the arrow button opens the line's link in your browser. With nothing typed, it lists recently changed notes. |
 | **Read** | Switch from **Write** to **Read** to preview. External links open in your browser; relative links such as `./Note.md` and `../Note.md` open notes in the notebook. HTTPS images load when you're online. |
 | **Reorganize** | Drag onto the middle of a folder to move inside it, between rows to reorder, or onto **Notes** to move to the top level. |
 | **Import** | Drag Markdown files from Explorer onto a folder to import copies. The originals stay where they are. |
@@ -60,6 +62,7 @@ Prefer a portable copy? Follow the [development steps](#development), run `npm r
 
 | Shortcut | Action |
 | --- | --- |
+| `Ctrl+K` | Search notes and links |
 | `Ctrl+N` | New note |
 | `Ctrl+Shift+N` | New folder |
 | `Ctrl+S` | Save now |
@@ -126,7 +129,7 @@ npm start
 | Command | Result |
 | --- | --- |
 | `npm start` | Runs the app from source |
-| `npm test` | Unit tests: Rust (updater, session state, note storage, paths) and relative links |
+| `npm test` | Unit tests: Rust (updater, session state, note storage, paths, search) plus relative links and search matching |
 | `npm run test:integration` | All UI and integration checks; first run `npm run build:frontend` and `cargo build --features test-hooks --manifest-path src-tauri/Cargo.toml` |
 | `npm run build` | The app and its installer under `src-tauri/target/release` |
 | `npm run prepare-release` | Copies the installer to `release/` and writes `latest.yml` |
@@ -147,6 +150,7 @@ Run these on Windows after building with test hooks as above. They drive the app
 | `node tests/identity.cjs` | Reuse of the existing Still profile |
 | `node tests/update-close.cjs` | Save handshakes before close and restart against a local signed feed, and rejection of wrong-key or wrong-checksum releases |
 | `node tests/unsigned-updates.cjs` | Automatic and manual update checks and their timing |
+| `node tests/search.cjs` | Search: shortcuts, recent notes, matching across notebooks, hidden folders, unsaved edits, opening at the matching line |
 | `node tests/appearance.cjs` | Material color roles, theme modes, palette styles, pure black, color swatches, the Settings dialog, and persistence |
 | `node tests/github-feed.cjs` | Optional live feed and signature check; needs `STILL_EXE` set to a test-hooks build |
 
