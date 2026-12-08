@@ -10,6 +10,7 @@
 ## Fixes
 
 - **Installed apps entry.** Upgrading from 1.x to 2.0 could leave a dead "Still Notes 1.9.0" entry in Windows' Installed apps, with no entry for 2.0. Updating to 2.0.1 removes the dead entry and registers Still Notes correctly, so it can be uninstalled from Settings again.
+- **Window size after maximizing.** Maximizing right after moving or resizing the window could make "Restore down" return to an older size. The latest size is now kept.
 - **Window controls.** When Still Notes reopened maximized, the caption button could still say "Maximize" instead of "Restore down".
 
 ## Install or upgrade

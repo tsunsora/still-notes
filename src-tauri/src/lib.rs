@@ -366,6 +366,10 @@ struct Shared {
     shown: AtomicBool,
     window_saves: AtomicU64,
     maximized: AtomicBool,
+    /// The latest restore-down bounds, recorded on every move or resize while the
+    /// window is neither maximized nor minimized. Saving to disk is debounced, so
+    /// without this a quick maximize would keep older bounds.
+    normal_bounds: Mutex<Option<Value>>,
 }
 
 impl Shared {
@@ -390,17 +394,25 @@ impl Shared {
         }
         let maximized = win.is_maximized().unwrap_or(false);
         if !maximized {
-            if let (Ok(position), Ok(size), Ok(scale)) = (win.outer_position(), win.inner_size(), win.scale_factor()) {
-                state["bounds"] = json!({
-                    "x": (position.x as f64 / scale).round() as i64,
-                    "y": (position.y as f64 / scale).round() as i64,
-                    "width": (size.width as f64 / scale).round() as i64,
-                    "height": (size.height as f64 / scale).round() as i64,
-                });
-            }
+            self.record_normal_bounds(&win);
+        }
+        if let Some(bounds) = self.normal_bounds.lock().unwrap().clone() {
+            state["bounds"] = bounds;
         }
         state["maximized"] = json!(maximized);
         core.settings.insert("window".into(), state);
+    }
+
+    /// Remembers the window's current bounds as its restore-down bounds.
+    fn record_normal_bounds(&self, win: &WebviewWindow) {
+        if let (Ok(position), Ok(size), Ok(scale)) = (win.outer_position(), win.inner_size(), win.scale_factor()) {
+            *self.normal_bounds.lock().unwrap() = Some(json!({
+                "x": (position.x as f64 / scale).round() as i64,
+                "y": (position.y as f64 / scale).round() as i64,
+                "width": (size.width as f64 / scale).round() as i64,
+                "height": (size.height as f64 / scale).round() as i64,
+            }));
+        }
     }
 
     fn queue_window_save(self: &Arc<Self>) {
@@ -984,8 +996,10 @@ fn restore_window(win: &WebviewWindow, shared: &Shared) {
     let _ = win.set_min_size(Some(tauri::LogicalSize::new(rect.width.min(680.0), rect.height.min(480.0))));
     let _ = win.set_size(tauri::PhysicalSize::new((rect.width * scale).round() as u32, (rect.height * scale).round() as u32));
     let _ = win.set_position(tauri::PhysicalPosition::new((rect.x * scale).round() as i32, (rect.y * scale).round() as i32));
+    let bounds = json!({"x": rect.x as i64, "y": rect.y as i64, "width": rect.width as i64, "height": rect.height as i64});
+    *shared.normal_bounds.lock().unwrap() = Some(bounds.clone());
     let mut core = shared.core.lock().unwrap();
-    core.settings.insert("window".into(), json!({"bounds": {"x": rect.x as i64, "y": rect.y as i64, "width": rect.width as i64, "height": rect.height as i64}, "maximized": maximized}));
+    core.settings.insert("window".into(), json!({"bounds": bounds, "maximized": maximized}));
 }
 
 fn system_dark() -> bool {
@@ -1040,6 +1054,7 @@ pub fn run() {
                 shown: AtomicBool::new(false),
                 window_saves: AtomicU64::new(0),
                 maximized: AtomicBool::new(false),
+                normal_bounds: Mutex::new(None),
             });
             let downloads = match std::env::var("STILL_TEST_DATA") {
                 Ok(test) => PathBuf::from(test).join("updates"),
@@ -1084,6 +1099,9 @@ pub fn run() {
                 WindowEvent::Resized(_) | WindowEvent::Moved(_) => {
                     if let Some(win) = events.window().filter(|w| !w.is_minimized().unwrap_or(true)) {
                         let maximized = win.is_maximized().unwrap_or(false);
+                        if !maximized {
+                            events.record_normal_bounds(&win);
+                        }
                         if events.maximized.swap(maximized, Ordering::SeqCst) != maximized {
                             let _ = events.app.emit_to("main", "window-state", json!({"maximized": maximized}));
                         }

@@ -71,6 +71,12 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
   assert.equal((await app.win('minimize')).minimized,true);await new Promise(resolve=>setTimeout(resolve,150));
   await app.win('close');await app.waitExit();
   await launch();{const shown=await app.win();assert.equal(shown.maximized,true);assert.equal(shown.minimized,false);assert.equal(shown.visible,true);assert.deepEqual(shown.normal,normal);}
-  console.log('PASS: window bounds/maximize/restore-down/minimize, sidebar width/visibility, per-repository expansion/selection, active note, Read mode, cursor/scroll, stale-write isolation, renamed folders.');
+  // Maximizing right after a move keeps the new restore-down bounds, even though
+  // saving them to disk waits for the window to settle.
+  await page.getByRole('button',{name:'Restore down',exact:true}).click();await page.getByRole('button',{name:'Maximize',exact:true}).waitFor();
+  const area=(await app.win()).workArea;await app.win('setBounds',{x:area.x+50,y:area.y+40,width:Math.min(900,area.width-100),height:Math.min(600,area.height-80)});
+  const moved=await normalBounds();await page.evaluate(()=>window.still.window('maximize'));await page.getByRole('button',{name:'Restore down',exact:true}).waitFor();
+  await close();await launch();assert.equal(await isMaximized(),true);assert.deepEqual(await normalBounds(),moved,'A quick maximize must keep the new restore-down bounds');
+  console.log('PASS: window bounds/maximize/restore-down/minimize, quick maximize after a move, sidebar width/visibility, per-repository expansion/selection, active note, Read mode, cursor/scroll, stale-write isolation, renamed folders.');
  }finally{await app?.close().catch(()=>app.kill());stopWin32();await fs.rm(temp,{recursive:true,force:true}).catch(()=>{});}
 })().catch(error=>{console.error(error);process.exitCode=1;});
