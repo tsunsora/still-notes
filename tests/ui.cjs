@@ -5,7 +5,7 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
  const temp=await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(),'still-ui-'))),root=path.join(temp,'Notes'),data=path.join(temp,'profile'),log=path.join(temp,'installation.json');
  await fs.mkdir(root);await fs.mkdir(data);
  await fs.writeFile(path.join(root,'Test.md'),'Original note');
- await fs.writeFile(path.join(data,'settings.json'),JSON.stringify({root,last:'Test.md'}));
+ await fs.writeFile(path.join(data,'settings.json'),JSON.stringify({root,last:'Test.md',browseOpen:true}));
  // Update states come from the real host, driven by a local feed (the page may not emit host events).
  const feed=await serveUpdates({contents:Buffer.alloc(1000,7)});
  const env={STILL_TEST_DATA:data,...feed.env(log)},note=path.join(root,'Shortcut folder','Context note.md');
@@ -15,11 +15,11 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
   app=await launch(env);
   const page=app.page;const errors=[];page.on('pageerror',error=>errors.push(error.message));
   await page.waitForFunction(()=>document.querySelector('#note-title').value==='Test');
-  assert.equal(await page.title(),'Still Notes');assert.equal(await page.locator('.brand strong').textContent(),'Still Notes');
+  assert.equal(await page.title(),'Still Notes');
   assert.equal((await app.win()).visible,true,'The native window is titled Still Notes');
   const versionLabel='v'+require('../package.json').version;
-  // Updates moved into Settings; the rail footer holds only the settings button.
-  await page.locator('.side-bottom #settings').click();await page.locator('#updates-section').waitFor();
+  // Updates live in Settings, opened from the title bar.
+  await page.locator('#titlebar #settings').click();await page.locator('#updates-section').waitFor();
   assert.equal(await page.locator('#update-version').textContent(),`Still Notes ${versionLabel}`);
   assert.match(await page.locator('#update-label').textContent(),/^(Check for updates|Unavailable)$/);
   await page.keyboard.press('Escape');await page.locator('#settings-dialog').waitFor({state:'hidden'});
@@ -48,7 +48,7 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
   assert.equal(await page.locator('#update-label').textContent(),'Restart to update');
   assert.match(await page.locator('#update-status').textContent(),/99\.0\.0 is ready/);
   assert.match(await page.locator('#app-update').getAttribute('title'),/Still Notes 99\.0\.0/);
-  assert.equal(await page.locator('#expand.has-update').count(),1);assert.equal(await page.locator('#settings.has-update').count(),1);
+  assert.equal(await page.locator('#settings.has-update').count(),1);
   await page.keyboard.press('Escape');await page.locator('#settings-dialog').waitFor({state:'hidden'});
   assert.equal(await page.getByRole('button',{name:'Settings · Update ready'}).count(),1);
   // A conflicting disk edit must block both restart and normal close.

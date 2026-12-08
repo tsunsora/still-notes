@@ -24,17 +24,19 @@
 
 - **Plain Markdown.** Write and preview headings, lists, tasks, links, quotes, code blocks, and tables.
 - **Saves on its own.** After a short pause, before you switch notes, and before closing.
-- **A familiar sidebar.** Folders, drag-and-drop, note icons, and keyboard shortcuts.
+- **A home page.** Dates written in your notes ("Netflix renews Dec 12th"), pinned notes, recent changes, and a box for jotting a line into Inbox.
+- **Tabs.** Open notes sit beside Home in the title bar, each keeping its own place.
+- **A notes list when you want it.** Folders, drag-and-drop, and note icons, one click or `Ctrl+\` away.
 - **Search everything.** `Ctrl+K` finds notes by title, folder, text, or link address across all your notebooks.
 - **Several notebooks.** Switch between local folders; each remembers its own session.
-- **Picks up where you left off.** Window, sidebar, open note, reading position, and text selection.
+- **Picks up where you left off.** Window, notes list, open tabs, reading position, and text selection.
 - **Material color.** Light, dark, or system theme, with a Material 3 palette generated from your Windows accent color or one of six presets, in any of eight palette styles. Dark mode can go pure black.
 
 ## Install
 
 1. Download `Still-Notes-Setup-VERSION.exe` from the [latest release](https://github.com/tsunsora/still-notes/releases/latest).
 2. Run it, choose where to install, and launch **Still Notes**.
-3. Start writing in the **Documents/Still Notes** notebook it creates, or open an existing folder from the bottom of the sidebar.
+3. Start writing in the **Documents/Still Notes** notebook it creates, or open an existing folder from the notebook button at the top right.
 
 The installer adds Start menu and desktop shortcuts. Notes are kept apart from the app, so uninstalling leaves your notes and settings in place. Windows may show an unknown-publisher warning because the installer is not Windows code-signed; automatic updates are verified with a separate release-signing key.
 
@@ -45,18 +47,28 @@ Prefer a portable copy? Follow the [development steps](#development), run `npm r
 
 ## Everyday use
 
+### Home
+
+Home is the first tab. It shows:
+
+- **Coming up:** lines in your notes with a date, soonest first, from a week ago onward. Dates can be written like `Dec 5th`, `October 17th 2027`, `Aug 23, 2031`, `5 March`, `2027-01-03`, or `1/3/2027`. A date without a year means its next occurrence. Finished tasks (`- [x]`) are left out. Click a line to open its note at that line.
+- **Pinned:** notes you pin with **Pin to Home** from a note's or tab's menu.
+- **Recent:** the notes you changed last.
+- **Quick note:** type a line and press `Enter` to add it as a list item to **Inbox** (created on first use) or to a pinned note.
+
 ### Write and organize
 
 | | |
 | --- | --- |
-| **Create** | Right-click the sidebar, a folder, or a note to create there. `Ctrl+N` and `Ctrl+Shift+N` use the selected folder; click **Notes** above the tree to return to the top level. Names starting with a dot are rejected, since those would be hidden. |
+| **Tabs** | Notes open in tabs beside Home. Click a tab to switch, middle-click or **×** to close; edits save first. Up to 12 tabs stay open. |
+| **Create** | Show the notes list with the button left of Home (or `Ctrl+\`), then right-click it, a folder, or a note to create there. `Ctrl+N` and `Ctrl+Shift+N` use the selected folder; click **Notes** above the tree to return to the top level. Names starting with a dot are rejected, since those would be hidden. |
 | **Rename or move** | Edit a note's title, or use its three-dot menu. Deleting sends a note or folder to the Recycle Bin. |
-| **Search** | Press `Ctrl+K` (or `Ctrl+P`, `Ctrl+Shift+F`), or click **Search** at the top of the sidebar. Type any words, in any order: notes match by title, folder, notebook, text, and link addresses, across every saved notebook. Matching lines are listed under each note; `Enter` opens the note at that line, and `Shift+Enter` or the arrow button opens the line's link in your browser. With nothing typed, it lists recently changed notes. |
+| **Search** | Press `Ctrl+K` (or `Ctrl+P`, `Ctrl+Shift+F`), or click **Search** in the title bar. Type any words, in any order: notes match by title, folder, notebook, text, and link addresses, across every saved notebook. Matching lines are listed under each note; `Enter` opens the note at that line, and `Shift+Enter` or the arrow button opens the line's link in your browser. With nothing typed, it lists recently changed notes. |
 | **Read** | Switch from **Write** to **Read** to preview. External links open in your browser; relative links such as `./Note.md` and `../Note.md` open notes in the notebook. HTTPS images load when you're online. |
 | **Reorganize** | Drag onto the middle of a folder to move inside it, between rows to reorder, or onto **Notes** to move to the top level. |
 | **Import** | Drag Markdown files from Explorer onto a folder to import copies. The originals stay where they are. |
-| **Customize** | Use **Change icon** on a note; the first icon resets it. Folder icons are fixed. Drag the sidebar edge to resize it, and double-click to reset. |
-| **Settings** | Click the gear at the bottom of the sidebar. Under Appearance, pick Light, Dark, or System; turn on Pure black for black surfaces in the dark theme; pick a color (your Windows accent or Slate, Ink, Moss, Clay, Ochre, or Rose); and pick a palette style: Tonal spot, Vibrant, Expressive, Rainbow, Fruit salad, Monochrome, Neutral, or Content. Under Updates, see your version and check for updates. |
+| **Customize** | Use **Change icon** on a note; the first icon resets it. Folder icons are fixed. Drag the notes list's edge to resize it, and double-click to reset. |
+| **Settings** | Click the gear in the title bar. Under Appearance, pick Light, Dark, or System; turn on Pure black for black surfaces in the dark theme; pick a color (your Windows accent or Slate, Ink, Moss, Clay, Ochre, or Rose); and pick a palette style: Tonal spot, Vibrant, Expressive, Rainbow, Fruit salad, Monochrome, Neutral, or Content. Under Updates, see your version and check for updates. |
 
 ### Keyboard shortcuts
 
@@ -68,17 +80,20 @@ Prefer a portable copy? Follow the [development steps](#development), run `npm r
 | `Ctrl+S` | Save now |
 | `Ctrl+B` / `Ctrl+I` | Bold / italic |
 | `Ctrl+E` | Switch Write / Read |
-| `Ctrl+\` | Show / hide sidebar |
+| `Ctrl+Tab` / `Ctrl+Shift+Tab` | Next / previous tab |
+| `Ctrl+W` | Close tab |
+| `Alt+Home` | Go to Home |
+| `Ctrl+\` | Show / hide notes list |
 
 ### Switch notebooks
 
-Click the folder name at the bottom of the sidebar to pick a saved notebook or **Open another folder**. Pending edits save first, and each folder remembers its last note and sidebar state.
+Click the notebook name in the title bar to pick a saved notebook or **Open another folder**. Pending edits save first, and each notebook remembers its own tabs, pins, and folder state.
 
 Use **× → Remove** to forget a saved folder, including one that is no longer available. Only the list entry goes; the folder and its notes stay on disk. Removing the active entry also closes that workspace.
 
 ### Session restore
 
-Still Notes remembers the window's size, position, and maximized state, and moves it onto an available display if a monitor is disconnected. It also restores sidebar width and visibility, Read/Write mode, and for each notebook the expanded folders, selected folder, open note, scroll position, and text selection. Folder state follows renames and moves. Sessions save as you work and before closing, switching notebooks, or restarting for an update.
+Still Notes remembers the window's size, position, and maximized state, and moves it onto an available display if a monitor is disconnected. It also restores the notes list's width and visibility, Read/Write mode, and for each notebook the expanded folders, selected folder, open tabs, whether Home or a note was showing, and each tab's scroll position and text selection. Tabs, pins, and folder state follow renames and moves. Sessions save as you work and before closing, switching notebooks, or restarting for an update.
 
 ## Your files stay safe
 
@@ -91,11 +106,11 @@ Saving needs a filesystem with hard links, such as NTFS. On other filesystems yo
 
 Notes live in the folder you choose; appearance, organization, and session settings live separately in Windows application data. Back up your notes folder like any other documents.
 
-An Obsidian vault can be opened as a folder. Still Notes supports standard Markdown, not Obsidian plugins, databases, canvases, or wiki links, and hidden configuration folders don't appear in the sidebar.
+An Obsidian vault can be opened as a folder. Still Notes supports standard Markdown, not Obsidian plugins, databases, canvases, or wiki links, and hidden configuration folders don't appear in the notes list.
 
 ## Updates
 
-Installed builds check for updates after launch and every four hours, download new stable versions in the background, and install a ready update quietly when you close the app. Open **Settings** from the gear at the bottom of the sidebar to see your version and check now. Updates shows download progress, and a **Restart to update** button appears when an update can be installed; the gear wears a dot until then. Either way, pending notes and settings save first; if that fails, your edits stay open. Failed checks retry with growing delays.
+Installed builds check for updates after launch and every four hours, download new stable versions in the background, and install a ready update quietly when you close the app. Open **Settings** from the gear in the title bar to see your version and check now. Updates shows download progress, and a **Restart to update** button appears when an update can be installed; the gear wears a dot until then. Either way, pending notes and settings save first; if that fails, your edits stay open. Failed checks retry with growing delays.
 
 Installers are always available from [GitHub Releases](https://github.com/tsunsora/still-notes/releases/latest) without signing in, and running a newer one upgrades in place. Portable builds link to the installer instead of updating themselves. Development and test runs don't contact GitHub unless the optional live-feed check is run.
 
@@ -129,7 +144,7 @@ npm start
 | Command | Result |
 | --- | --- |
 | `npm start` | Runs the app from source |
-| `npm test` | Unit tests: Rust (updater, session state, note storage, paths, search) plus relative links and search matching |
+| `npm test` | Unit tests: Rust (updater, session state and tabs, note storage, paths, search) plus relative links, search matching, and dates in notes |
 | `npm run test:integration` | All UI and integration checks; first run `npm run build:frontend` and `cargo build --features test-hooks --manifest-path src-tauri/Cargo.toml` |
 | `npm run build` | The app and its installer under `src-tauri/target/release` |
 | `npm run prepare-release` | Copies the installer to `release/` and writes `latest.yml` |
@@ -151,6 +166,7 @@ Run these on Windows after building with test hooks as above. They drive the app
 | `node tests/update-close.cjs` | Save handshakes before close and restart against a local signed feed, and rejection of wrong-key or wrong-checksum releases |
 | `node tests/unsigned-updates.cjs` | Automatic and manual update checks and their timing |
 | `node tests/search.cjs` | Search: shortcuts, recent notes, matching across notebooks, hidden folders, unsaved edits, opening at the matching line |
+| `node tests/home.cjs` | Home and tabs: dated lines, pins, quick capture, tab shortcuts, tabs following renames and removals, restoring tabs after a restart |
 | `node tests/appearance.cjs` | Material color roles, theme modes, palette styles, pure black, color swatches, the Settings dialog, and persistence |
 | `node tests/github-feed.cjs` | Optional live feed and signature check; needs `STILL_EXE` set to a test-hooks build |
 

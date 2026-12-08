@@ -3,7 +3,7 @@
 const {spawnSync}=require('node:child_process');
 const path=require('node:path'),fs=require('node:fs');
 const {exe}=require('./tauri-app.cjs');
-const tests=['regressions.cjs','ui.cjs','session.cjs','repositories.cjs','folders.cjs','identity.cjs','update-close.cjs','unsigned-updates.cjs','appearance.cjs','search.cjs',...(process.env.STILL_EXE?['github-feed.cjs']:[])];
+const tests=['regressions.cjs','ui.cjs','session.cjs','repositories.cjs','folders.cjs','identity.cjs','update-close.cjs','unsigned-updates.cjs','appearance.cjs','search.cjs','home.cjs',...(process.env.STILL_EXE?['github-feed.cjs']:[])];
 // Only test builds: stop leftovers of this executable, never an installed "Still Notes.exe".
 const killStray=()=>spawnSync('taskkill',['/F','/T','/IM',path.basename(exe)],{stdio:'ignore'});
 if(!fs.existsSync(exe)){console.error(`Missing ${exe}. Run npm run build:frontend, then cargo build --features test-hooks --manifest-path src-tauri/Cargo.toml.`);process.exit(1);}

@@ -15,20 +15,32 @@ fn string(value: &Value) -> String {
     value.as_str().unwrap_or("").to_string()
 }
 
+/// The Home view's marker in `view`. A colon can't appear in a Windows file name,
+/// so it never collides with a note path. An empty view means a session saved
+/// before tabs existed.
+pub const HOME: &str = ":home";
+const MAX_TABS: usize = 12;
+
+fn unique_paths(value: Option<&Value>, limit: usize) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for item in value.and_then(Value::as_array).map(Vec::as_slice).unwrap_or(&[]) {
+        if let Some(p) = item.as_str().filter(|p| !p.is_empty()) {
+            if !out.iter().any(|e| e == p) && out.len() < limit {
+                out.push(p.to_string());
+            }
+        }
+    }
+    out
+}
+
 pub fn normalize_workspace_state(value: &Value) -> Option<Value> {
     let object = value.as_object()?;
     let empty = json!({});
     let note = object.get("note").filter(|n| n.is_object()).unwrap_or(&empty);
-    let mut expanded: Vec<String> = Vec::new();
-    if let Some(items) = object.get("expanded").and_then(Value::as_array) {
-        for item in items {
-            if let Some(p) = item.as_str().filter(|p| !p.is_empty()) {
-                if !expanded.iter().any(|e| e == p) {
-                    expanded.push(p.to_string());
-                }
-            }
-        }
-    }
+    let expanded = unique_paths(object.get("expanded"), usize::MAX);
+    let tabs = unique_paths(object.get("tabs"), MAX_TABS);
+    let view = string(object.get("view").unwrap_or(&Value::Null));
+    let view = if view == HOME || tabs.contains(&view) { view } else if view.is_empty() && tabs.is_empty() { String::new() } else { HOME.to_string() };
     let direction = match note["selectionDirection"].as_str() {
         Some(d @ ("forward" | "backward")) => d,
         _ => "none",
@@ -37,6 +49,8 @@ pub fn normalize_workspace_state(value: &Value) -> Option<Value> {
         "expanded": expanded,
         "selectedFolder": string(object.get("selectedFolder").unwrap_or(&Value::Null)),
         "treeScroll": number(object.get("treeScroll").unwrap_or(&Value::Null)),
+        "tabs": tabs,
+        "view": view,
         "note": {
             "path": string(&note["path"]),
             "scroll": number(&note["scroll"]),
@@ -57,6 +71,12 @@ pub fn remap_workspace_state(value: &Value, old: &str, next: &str) -> Option<Val
     state["expanded"] = Value::from(mapped);
     state["selectedFolder"] = Value::from(remap(state["selectedFolder"].as_str().unwrap(), old, next));
     state["note"]["path"] = Value::from(remap(state["note"]["path"].as_str().unwrap(), old, next));
+    let tabs: Vec<Value> = state["tabs"].as_array().unwrap().iter().map(|p| Value::from(remap(p.as_str().unwrap(), old, next))).collect();
+    state["tabs"] = Value::from(tabs);
+    let view = state["view"].as_str().unwrap().to_string();
+    if view != HOME {
+        state["view"] = Value::from(remap(&view, old, next));
+    }
     Some(state)
 }
 
@@ -70,6 +90,12 @@ pub fn remove_workspace_paths(value: &Value, removed: &str) -> Option<Value> {
     }
     if !keep(state["note"]["path"].as_str().unwrap()) {
         state["note"] = empty_note();
+    }
+    let tabs: Vec<Value> = state["tabs"].as_array().unwrap().iter().filter(|p| keep(p.as_str().unwrap())).cloned().collect();
+    state["tabs"] = Value::from(tabs);
+    let view = state["view"].as_str().unwrap().to_string();
+    if !view.is_empty() && view != HOME && !keep(&view) {
+        state["view"] = Value::from(HOME);
     }
     Some(state)
 }
@@ -157,7 +183,7 @@ mod tests {
     fn sanitizes_session_values() {
         assert_eq!(normalize_workspace_state(&Value::Null), None);
         let result = normalize_workspace_state(&json!({"expanded":["A","A",null,""],"selectedFolder":42,"treeScroll":"Infinity","note":{"path":"Note.md","scroll":12.6,"selectionStart":-10,"selectionEnd":23,"selectionDirection":"backward"}})).unwrap();
-        assert_eq!(result, json!({"expanded":["A"],"selectedFolder":"","treeScroll":0,"note":{"path":"Note.md","scroll":13,"selectionStart":0,"selectionEnd":23,"selectionDirection":"backward"}}));
+        assert_eq!(result, json!({"expanded":["A"],"selectedFolder":"","treeScroll":0,"tabs":[],"view":"","note":{"path":"Note.md","scroll":13,"selectionStart":0,"selectionEnd":23,"selectionDirection":"backward"}}));
         assert_eq!(normalize_workspace_state(&json!({"expanded":[]})).unwrap()["expanded"], json!([]));
     }
 
@@ -173,5 +199,20 @@ mod tests {
         assert_eq!(removed["expanded"], json!(["Folder2"]));
         assert_eq!(removed["selectedFolder"], "");
         assert_eq!(removed["note"]["path"], "");
+    }
+
+    #[test]
+    fn tabs_follow_renames_and_removals() {
+        let original = json!({"tabs":["Folder\\A.md","B.md","B.md",""],"view":"Folder\\A.md"});
+        let state = normalize_workspace_state(&original).unwrap();
+        assert_eq!(state["tabs"], json!(["Folder\\A.md", "B.md"]));
+        let moved = remap_workspace_state(&original, "Folder", "Renamed").unwrap();
+        assert_eq!(moved["tabs"], json!(["Renamed\\A.md", "B.md"]));
+        assert_eq!(moved["view"], "Renamed\\A.md");
+        let removed = remove_workspace_paths(&original, "Folder").unwrap();
+        assert_eq!(removed["tabs"], json!(["B.md"]));
+        assert_eq!(removed["view"], HOME);
+        assert_eq!(normalize_workspace_state(&json!({"tabs":["B.md"],"view":"Missing.md"})).unwrap()["view"], HOME);
+        assert_eq!(normalize_workspace_state(&json!({"view":HOME})).unwrap()["view"], HOME);
     }
 }

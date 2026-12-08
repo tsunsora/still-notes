@@ -10,7 +10,7 @@ async function fixture(files,run){
  for(const [name,content]of Object.entries(files)){
   await fs.mkdir(path.dirname(path.join(root,name)),{recursive:true});await fs.writeFile(path.join(root,name),content);
  }
- await fs.writeFile(path.join(data,'settings.json'),JSON.stringify({root,last:path.normalize(Object.keys(files)[0])}));
+ await fs.writeFile(path.join(data,'settings.json'),JSON.stringify({root,last:path.normalize(Object.keys(files)[0]),browseOpen:true}));
  const env={STILL_TEST_DATA:data};
  const app=await launch(env);
  try{
