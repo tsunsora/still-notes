@@ -1,21 +1,21 @@
-# Still Notes 2.0.1
+# Still Notes 2.1.0
 
 ## What's new
 
-- **Search everything.** Press `Ctrl+K` (or `Ctrl+P`, `Ctrl+Shift+F`), or click **Search** at the top of the sidebar, to find notes by title, folder, text, or link address across all your saved notebooks. Every word you type has to match, in any order; capitals and accents don't matter.
-- **Jump to the line.** Matching lines are listed under each note. `Enter` opens the note at that line: selected in Write, highlighted in Read. Notes in another notebook open directly.
-- **Open links straight from search.** `Shift+Enter`, or the arrow beside a line, opens that line's link in your browser without opening the note.
-- **Recent notes.** With nothing typed, search lists your most recently changed notes.
+- **New layout.** Home and your open notes now sit as tabs across the title bar, next to Search, the notebook switcher, and Settings. The notes list is tucked away until you need it: click the button next to the logo or press `Ctrl+\`.
+- **Home.** A starting page with:
+  - **Coming up**: lines in your notes that mention a date, such as "Dec 5th", "October 17th 2027", or "Aug 23, 2031", sorted by date with labels like *Today*, *Tomorrow*, or *In 3 days*. Finished tasks are left out.
+  - **Pinned**: notes you pin with **Pin to Home** from a note's or tab's menu.
+  - **Recent**: the notes you changed last.
+  - **Quick capture**: type a line and press `Enter` to add it to a note called Inbox (created the first time you use it) or to a pinned note.
+- **Tabs.** Each tab remembers where you were in its note. `Ctrl+Tab` / `Ctrl+Shift+Tab` switch tabs, `Ctrl+W` or middle-click closes one, and `Alt+Home` goes Home.
+- **Picks up where you left off.** Your tabs, and whether you were on Home or a note, come back when you reopen a notebook. They follow notes you rename or move.
 
-## Fixes
-
-- **Installed apps entry.** Upgrading from 1.x to 2.0 could leave a dead "Still Notes 1.9.0" entry in Windows' Installed apps, with no entry for 2.0. Updating to 2.0.1 removes the dead entry and registers Still Notes correctly, so it can be uninstalled from Settings again.
-- **Window size after maximizing.** Maximizing right after moving or resizing the window could make "Restore down" return to an older size. The latest size is now kept.
-- **Window controls.** When Still Notes reopened maximized, the caption button could still say "Maximize" instead of "Restore down".
+After updating, Still Notes opens on Home, with the note you last had open waiting in a tab.
 
 ## Install or upgrade
 
-Version 1.6.7 and later update to this release automatically when you close Still Notes. Your notes, saved folders, preferences (`%APPDATA%\Still`), and shortcuts are kept. Earlier versions should download **Still-Notes-Setup-2.0.1.exe** below and run it once.
+Version 1.6.7 and later update to this release automatically when you close Still Notes. Your notes, saved folders, preferences (`%APPDATA%\Still`), and shortcuts are kept. Earlier versions should download **Still-Notes-Setup-2.1.0.exe** below and run it once.
 
 The installer does not have a Windows Authenticode certificate, so Windows may show an unknown-publisher warning. Automatic updates use a separate application-specific signing key and do not require that certificate.
 
