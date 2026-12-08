@@ -17,13 +17,18 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
  const env={STILL_TEST_DATA:undefined,STILL_TEST_APPDATA:appData,WEBVIEW2_USER_DATA_FOLDER:path.join(temp,'webview'),STILL_TEST_NOTES:path.join(temp,'Unexpected notes')};
  const app=await launch(env);
  try{
-  const page=app.page;await page.waitForFunction(()=>document.querySelector('#note-title').value==='Saved');
+  // A session saved before tabs opens on Home, with its note in a tab that
+  // reopens at the saved selection.
+  const page=app.page;await page.locator('#home').waitFor();
+  assert.deepEqual(await page.locator('.note-tab').evaluateAll(tabs=>tabs.map(t=>t.dataset.path)),[last]);
+  await page.locator('.note-tab .tab-open').click();await page.waitForFunction(()=>document.querySelector('#note-title').value==='Saved');
   // The native window title (found by Win32 as "Still Notes"), the page title and the brand.
   assert.equal((await app.win()).visible,true);
-  assert.equal(await page.title(),'Still Notes');assert.equal(await page.locator('.brand strong').textContent(),'Still Notes');
+  assert.equal(await page.title(),'Still Notes');
   assert.equal(await page.locator('#preview').isVisible(),true);assert.equal(await page.locator('#editor').inputValue(),content);
   assert.equal(await page.locator('.tree-row[data-path="Folder"] .tree-open').getAttribute('aria-expanded'),'true');
   await page.waitForFunction(()=>document.querySelector('#editor').selectionStart===4&&document.querySelector('#editor').selectionEnd===9);
+  await page.locator('#browse-toggle').click();
   await page.waitForFunction(()=>Math.round(document.querySelector('#sidebar').getBoundingClientRect().width)===304);
   await page.locator('#close').click();await app.waitExit();
   const saved=JSON.parse(await fs.readFile(path.join(legacy,'settings.json'),'utf8'));assert.deepEqual(saved.repositories,[notes]);assert.equal(saved.last,last);

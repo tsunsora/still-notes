@@ -6,7 +6,7 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
  await fs.writeFile(path.join(root,'Test.md'),'Folder behavior');
  await fs.writeFile(path.join(root,'Folder','Child.md'),'child');await fs.writeFile(path.join(root,'Folder','Nested','Deep.md'),'deep');
  const key=crypto.createHash('sha256').update((await fs.realpath(root)).toLowerCase()).digest('hex');
- await fs.writeFile(path.join(data,'settings.json'),JSON.stringify({root,last:'Test.md',workspaces:{[key]:{icons:[['Folder','heart'],['Test.md','star']],orders:[]}}}));
+ await fs.writeFile(path.join(data,'settings.json'),JSON.stringify({root,last:'Test.md',browseOpen:true,workspaces:{[key]:{icons:[['Folder','heart'],['Test.md','star']],orders:[]}}}));
  const app=await launch({STILL_TEST_DATA:data});
  try{
   const page=app.page,errors=[];page.on('pageerror',error=>errors.push(error.message));

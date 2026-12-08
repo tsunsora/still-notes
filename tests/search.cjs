@@ -17,7 +17,7 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
   const search=async query=>{await page.locator('#search-input').fill(query);await page.waitForFunction(q=>document.querySelector('#search-input').value===q,query);};
   const open=async()=>{await page.keyboard.press('Control+k');await page.locator('#search-dialog[open]').waitFor();await page.waitForFunction(()=>document.activeElement===document.querySelector('#search-input'));};
 
-  // The sidebar button and Ctrl+K open it; an empty query lists recent notes from every notebook.
+  // The title-bar button and Ctrl+K open it; an empty query lists recent notes from every notebook.
   await page.locator('#search-open').click();await page.locator('#search-dialog[open]').waitFor();
   await page.waitForFunction(()=>document.querySelectorAll('#search-results .search-note').length===3);
   assert.equal(await page.locator('#search-heading').textContent(),'Recently changed');
@@ -80,7 +80,7 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
 
   assert.deepEqual(errors,[]);
   await app.close();
-  console.log('PASS: search opens from the sidebar and Ctrl+K/P/Shift+F, lists recent notes, matches titles, folders, text and link addresses across notebooks, skips hidden folders, includes unsaved edits, opens notes at the matching line in Write and Read, and restores focus.');
+  console.log('PASS: search opens from the title bar and Ctrl+K/P/Shift+F, lists recent notes, matches titles, folders, text and link addresses across notebooks, skips hidden folders, includes unsaved edits, opens notes at the matching line in Write and Read, and restores focus.');
  }catch(error){console.error(error);await app.kill();process.exitCode=1;}
  finally{stopWin32();await fs.rm(temp,{recursive:true,force:true}).catch(()=>{});}
 })();

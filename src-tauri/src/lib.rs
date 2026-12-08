@@ -86,12 +86,12 @@ impl Core {
         if !workspaces.is_object() {
             *workspaces = json!({});
         }
-        let meta = workspaces.as_object_mut().unwrap().entry(key).or_insert_with(|| json!({"icons": [], "orders": []}));
+        let meta = workspaces.as_object_mut().unwrap().entry(key).or_insert_with(|| json!({"icons": [], "orders": [], "pins": []}));
         if !meta.is_object() {
-            *meta = json!({"icons": [], "orders": []});
+            *meta = json!({"icons": [], "orders": [], "pins": []});
         }
         let meta = meta.as_object_mut().unwrap();
-        for key in ["icons", "orders"] {
+        for key in ["icons", "orders", "pins"] {
             if !meta.get(key).is_some_and(Value::is_array) {
                 meta.insert(key.into(), json!([]));
             }
@@ -105,6 +105,10 @@ impl Core {
 
     fn set_pairs(&mut self, key: &str, pairs: Vec<(String, Value)>) {
         self.meta().insert(key.into(), Value::from(pairs.into_iter().map(|(p, v)| json!([p, v])).collect::<Vec<_>>()));
+    }
+
+    fn pins(&mut self) -> Vec<String> {
+        self.meta()["pins"].as_array().unwrap().iter().filter_map(|p| p.as_str().map(String::from)).collect()
     }
 
     fn order_of(&mut self, dir: &str) -> Vec<String> {
@@ -123,6 +127,8 @@ impl Core {
             })
             .collect();
         self.set_pairs("orders", orders);
+        let pins = self.pins().into_iter().map(|p| Value::from(remap(&p, old, next))).collect::<Vec<_>>();
+        self.meta().insert("pins".into(), Value::from(pins));
         let last = self.str_setting("last");
         if !last.is_empty() {
             self.settings.insert("last".into(), json!(remap(&last, old, next)));
@@ -193,12 +199,12 @@ impl Core {
 
     fn snapshot(&mut self) -> Result<Value> {
         let tree = if self.root.is_empty() { vec![] } else { self.scan("")? };
-        let (session, icons) = if self.root.is_empty() {
-            (Value::Null, json!({}))
+        let (session, icons, pins) = if self.root.is_empty() {
+            (Value::Null, json!({}), json!([]))
         } else {
             let session = self.meta().get("session").and_then(session::normalize_workspace_state).unwrap_or(Value::Null);
             let icons: Map<String, Value> = self.pairs("icons").into_iter().collect();
-            (session, Value::Object(icons))
+            (session, Value::Object(icons), json!(self.pins()))
         };
         Ok(json!({
             "root": self.root,
@@ -208,11 +214,12 @@ impl Core {
             "last": self.str_setting("last"),
             "mode": if self.str_setting("mode") == "preview" { "preview" } else { "edit" },
             "sidebarWidth": self.settings.get("sidebarWidth").and_then(Value::as_f64).filter(|w| *w > 0.0).unwrap_or(280.0),
-            "sidebarHidden": self.settings.get("sidebarHidden") == Some(&json!(true)),
+            "browseOpen": self.settings.get("browseOpen") == Some(&json!(true)),
             "appearance": normalize_appearance(self.settings.get("appearance")),
             "accentColor": accent_color(),
             "session": session,
             "icons": icons,
+            "pins": pins,
         }))
     }
 
@@ -281,6 +288,8 @@ impl Core {
             .map(|(p, items)| (p, Value::from(items.as_array().map(|a| a.iter().filter(|v| v.as_str().is_some_and(keep)).cloned().collect::<Vec<_>>()).unwrap_or_default())))
             .collect();
         self.set_pairs("orders", orders);
+        let pins = self.pins().into_iter().filter(|p| keep(p)).map(Value::from).collect::<Vec<_>>();
+        self.meta().insert("pins".into(), Value::from(pins));
         let meta = self.meta();
         if let Some(state) = meta.get("session").and_then(|s| session::remove_workspace_paths(s, rel)) {
             meta.insert("session".into(), state);
@@ -801,6 +810,23 @@ fn dispatch(shared: &Arc<Shared>, name: &str, args: &[Value]) -> Result<Value> {
             core.save()?;
             Ok(Value::Object(icons.into_iter().collect()))
         }
+        "set-pins" => {
+            let items = arg(args, 0).as_array().ok_or("Invalid request.")?;
+            let mut pins: Vec<String> = Vec::new();
+            for item in items.iter().take(24) {
+                let rel = item.as_str().ok_or("Invalid request.")?.to_string();
+                let file = core.safe(&rel, true)?;
+                if !ends_with_md(&rel) || !std::fs::metadata(&file).map_err(io_error)?.is_file() {
+                    return Err("Only notes can be pinned.".into());
+                }
+                if !pins.contains(&rel) {
+                    pins.push(rel);
+                }
+            }
+            core.meta().insert("pins".into(), json!(pins));
+            core.save()?;
+            Ok(json!(pins))
+        }
         "import" => {
             let parent = arg_str(args, 1)?;
             let files = arg(args, 0).as_array().ok_or("Drop up to 100 Markdown files at a time.")?;
@@ -851,8 +877,8 @@ fn dispatch(shared: &Arc<Shared>, name: &str, args: &[Value]) -> Result<Value> {
             if let Some(width) = values["sidebarWidth"].as_f64().filter(|w| w.is_finite()) {
                 core.settings.insert("sidebarWidth".into(), json!(width.clamp(220.0, 480.0).round() as i64));
             }
-            if let Some(hidden) = values["sidebarHidden"].as_bool() {
-                core.settings.insert("sidebarHidden".into(), json!(hidden));
+            if let Some(open) = values["browseOpen"].as_bool() {
+                core.settings.insert("browseOpen".into(), json!(open));
             }
             if !core.root.is_empty() && values["workspaceRoot"].as_str() == Some(core.root.as_str()) {
                 if let Some(state) = session::normalize_workspace_state(&values["session"]) {

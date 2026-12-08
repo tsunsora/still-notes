@@ -22,7 +22,7 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
   const darkSurface=await role(page,'surface');
   // Appearance and updates live together in Settings, opened from the rail footer.
   assert.equal(await page.locator('#appearance').count(),0);
-  await page.locator('.side-bottom #settings').click();await page.locator('#settings-dialog').waitFor();
+  await page.locator('#titlebar #settings').click();await page.locator('#settings-dialog').waitFor();
   await page.locator('#updates-section').waitFor();
   assert.equal(await page.locator('#theme-mode [aria-checked="true"]').getAttribute('data-mode'),'dark');
   assert(await page.locator('#seed-grid [role=radio]').count()>=6);

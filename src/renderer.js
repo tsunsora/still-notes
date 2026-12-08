@@ -2,17 +2,20 @@ import {marked} from '../node_modules/marked/lib/marked.esm.js';
 const $=s=>document.querySelector(s);
 import {icons,iconCatalog} from './icons.js';
 import {resolveNoteLink} from './note-links.mjs';
-import {search as searchNotes,tokenize,highlight,normalize} from './search.mjs';
+import {search as searchNotes,tokenize,highlight,normalize,plainLine} from './search.mjs';
+import {upcoming} from './dates.mjs';
 import {applyTheme,applyCachedTheme,currentAppearance,currentAccent,presets,paletteStyles,scheme,seedColor,isDark} from './theme.js';
 applyCachedTheme();
 function icon(name){return icons[name]||icons.note;}
 document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
 let state={root:'',tree:[]}, active='', current='', dirty=false, timer, mode='edit', selectedFolder='', expanded=new Set(), saving=Promise.resolve(), busy=false, toastTimer;
 let sessionTimer,sessionReady=false,restoringSession=false;
+// Open notes show as tabs beside Home; each tab keeps its own scroll and selection.
+const HOME=':home',MAX_TABS=12;let tabs=[],tabViews=new Map(),captureTarget='';
 const editor=$('#editor');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 function animateContent(){if(!reduced.matches)$('.page').animate([{opacity:.3,transform:'translateY(7px)'},{opacity:1,transform:'translateY(0)'}],{duration:190,easing:'cubic-bezier(.2,.8,.2,1)'});}
-function toggleSidebar(hide,persist=true){$('#app').classList.toggle('sidebar-hidden',hide);$('#sidebar').inert=hide;if(persist){savePreferences({sidebarHidden:hide});scheduleSessionSave();}}
+function toggleSidebar(hide,persist=true){$('#app').classList.toggle('sidebar-hidden',hide);$('#sidebar').inert=hide;const toggle=$('#browse-toggle');toggle.setAttribute('aria-pressed',!hide);toggle.title=(hide?'Show':'Hide')+' notes list (Ctrl+\\)';toggle.setAttribute('aria-label',(hide?'Show':'Hide')+' notes list');if(persist){savePreferences({browseOpen:!hide});scheduleSessionSave();}}
 
 async function api(name,...args){const r=await window.still[name](...args);if(!r.ok)throw Error(r.error);return r.value;}
 function toast(message){$('#toast').textContent=message;$('#toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').hidden=true,9000);}
@@ -63,9 +66,93 @@ function renderTree(){
   tree.scrollTop=scroll;
 }
 async function flush(){clearTimeout(timer);const task=saving.catch(()=>{}).then(async()=>{while(dirty&&active){const file=active,content=editor.value;status('Saving…');try{await api('write',file,content);current=content;dirty=editor.value!==content;status(dirty?'Unsaved':'Saved');}catch(e){status('Not saved',true);throw e;}}});saving=task;return task;}
-async function openNote(rel,{reveal=true,preserveView=false}={}){if(busy)return;busy=true;editor.readOnly=true;$('#note-title').readOnly=true;const view=preserveView?captureNoteView():null;try{await flush();const content=await api('read',rel);active=rel;current=content;editor.value=content;dirty=false;if(reveal){selectedFolder=parentOf(rel);for(let p=selectedFolder;p;p=parentOf(p))expanded.add(p);}$('#welcome').hidden=true;$('#document').hidden=false;$('#note-title').value=displayName(rel);$('#note-controls').hidden=false;$('#breadcrumb').textContent=parentOf(rel).replaceAll('\\',' / ');status('Saved');count();showMode(mode);renderTree();if(view)restoreNoteView(view);else{editor.setSelectionRange(0,0);$('#writing-area').scrollTop=0;}animateContent();scheduleSessionSave();}finally{busy=false;editor.readOnly=false;$('#note-title').readOnly=false;}}
-function clearNote(){active='';current='';dirty=false;editor.value='';$('#document').hidden=true;$('#welcome').hidden=false;$('#note-controls').hidden=true;$('#breadcrumb').textContent='';}
-async function refresh(){state=await api('init');pruneTreeState();renderTree();scheduleSessionSave();}
+async function openNote(rel,{reveal=true,preserveView=false}={}){if(busy)return;busy=true;editor.readOnly=true;$('#note-title').readOnly=true;const saved=preserveView?captureNoteView():tabViews.get(rel);try{await flush();const content=await api('read',rel);if(active&&active!==rel)tabViews.set(active,captureNoteView());addTab(rel);active=rel;current=content;editor.value=content;dirty=false;if(reveal){selectedFolder=parentOf(rel);for(let p=selectedFolder;p;p=parentOf(p))expanded.add(p);}$('#welcome').hidden=true;$('#home').hidden=true;$('#note-header').hidden=false;$('#document').hidden=false;$('#note-title').value=displayName(rel);$('#note-controls').hidden=false;$('#breadcrumb').textContent=parentOf(rel).replaceAll('\\',' / ');status('Saved');count();showMode(mode);renderTree();renderTabs();if(saved)restoreNoteView(saved);else{editor.setSelectionRange(0,0);$('#writing-area').scrollTop=0;}animateContent();scheduleSessionSave();}finally{busy=false;editor.readOnly=false;$('#note-title').readOnly=false;}}
+function resetNote(){active='';current='';dirty=false;editor.value='';$('#document').hidden=true;$('#note-header').hidden=true;$('#note-controls').hidden=true;$('#breadcrumb').textContent='';}
+// New tabs open beside the current one; past the limit the oldest other tab closes.
+function addTab(rel){if(tabs.includes(rel))return;const at=active?tabs.indexOf(active)+1:tabs.length;tabs.splice(at||tabs.length,0,rel);while(tabs.length>MAX_TABS){const drop=tabs.find(p=>p!==rel&&p!==active);tabs.splice(tabs.indexOf(drop),1);tabViews.delete(drop);}}
+function renderTabs(){
+ const list=$('#tabs'),home=$('#home-tab');list.querySelectorAll('.note-tab').forEach(t=>t.remove());
+ home.hidden=!state.root;home.classList.toggle('selected',!active);home.setAttribute('aria-selected',!active);
+ for(const path of tabs){
+  const tab=document.createElement('div');tab.className='tab note-tab'+(path===active?' selected':'');tab.dataset.path=path;tab.setAttribute('role','presentation');
+  const open=document.createElement('button');open.type='button';open.className='tab-open';open.setAttribute('role','tab');open.setAttribute('aria-selected',path===active);open.title=path.replace(/\.md$/i,'').replaceAll('\\',' / ');
+  const glyph=document.createElement('span');glyph.className='tab-icon';glyph.innerHTML=icon(state.icons?.[path]||'note');
+  const label=document.createElement('span');label.className='tab-label';label.textContent=displayName(path);open.append(glyph,label);
+  open.onclick=attempt(()=>path===active?null:openNote(path,{reveal:false}));
+  const close=document.createElement('button');close.type='button';close.className='tab-close';close.tabIndex=-1;close.innerHTML=icon('x');close.title='Close tab (Ctrl+W)';close.setAttribute('aria-label','Close '+displayName(path));
+  close.onclick=attempt(e=>{e.stopPropagation();return closeTab(path);});
+  tab.onauxclick=e=>{if(e.button===1){e.preventDefault();attempt(closeTab)(path);}};
+  tab.onmousedown=e=>{if(e.button===1)e.preventDefault();};
+  tab.oncontextmenu=e=>showMenu(e,{path,name:displayName(path),type:'note'});
+  tab.append(open,close);list.append(tab);
+ }
+ list.querySelector('.selected')?.scrollIntoView({block:'nearest',inline:'nearest'});
+}
+async function closeTab(path){
+ const index=tabs.indexOf(path);if(index<0)return;
+ if(path===active){await flush();const next=tabs[index+1]||tabs[index-1];tabs.splice(index,1);tabViews.delete(path);active='';if(next)await openNote(next,{reveal:false});else await showHome();}
+ else{tabs.splice(index,1);tabViews.delete(path);renderTabs();}
+ scheduleSessionSave();
+}
+async function cycleTab(step){const all=[HOME,...tabs],at=active?tabs.indexOf(active)+1:0,next=all[(at+step+all.length)%all.length];if(next===HOME)await showHome();else await openNote(next,{reveal:false});}
+async function showHome(){
+ if(busy)return;await flush();if(active)tabViews.set(active,captureNoteView());resetNote();
+ $('#welcome').hidden=!!state.root;$('#home').hidden=!state.root;renderTabs();renderTree();scheduleSessionSave();
+ if(state.root){$('#home').scrollTop=0;await renderHome();}
+}
+
+// Home: what's coming up (dates written in notes), pinned notes, recent changes,
+// and a box that adds a line to Inbox or a pinned note.
+let homeLoad=null,captureTimer;
+function notePaths(){return new Set(flatten().filter(n=>n.type==='note').map(n=>n.path));}
+function folderLabel(path){return parentOf(path).replaceAll('\\',' / ');}
+function ago(ms){const minutes=Math.round((Date.now()-ms)/60000);if(minutes<1)return 'Just now';if(minutes<60)return `${minutes} min ago`;const hours=Math.round(minutes/60);if(hours<24)return `${hours} h ago`;const days=Math.round(hours/24);if(days===1)return 'Yesterday';if(days<7)return `${days} days ago`;return new Date(ms).toLocaleDateString('en-US',{month:'short',day:'numeric',...(new Date(ms).getFullYear()!==new Date().getFullYear()?{year:'numeric'}:{})});}
+function firstLine(note){for(const raw of String(note?.text||'').split(/\r?\n/)){const line=plainLine(raw);if(line)return line.length>80?line.slice(0,79)+'…':line;}return '';}
+function fillList(list,empty,rows){
+ list=$(list);list.replaceChildren();$(empty).hidden=rows.length>0;
+ for(const row of rows){
+  const item=document.createElement('li'),button=document.createElement('button');button.type='button';button.className='home-row';
+  if(row.badge){const badge=document.createElement('span');badge.className='home-badge'+(row.tone?' '+row.tone:'');badge.textContent=row.badge;button.append(badge);}
+  else{const glyph=document.createElement('span');glyph.className='home-icon';glyph.innerHTML=icon(row.icon||'note');button.append(glyph);}
+  const text=document.createElement('span');text.className='home-row-text';
+  const primary=document.createElement('span');primary.className='home-primary';primary.textContent=row.primary;text.append(primary);
+  if(row.secondary){const secondary=document.createElement('span');secondary.className='home-secondary';secondary.textContent=row.secondary;text.append(secondary);}
+  button.append(text);button.title=row.title||row.primary;button.onclick=attempt(row.open);
+  if(row.path)button.oncontextmenu=e=>showMenu(e,{path:row.path,name:displayName(row.path),type:'note'});
+  item.append(button);list.append(item);
+ }
+}
+function renderCaptureTargets(){
+ const select=$('#capture-target'),notes=notePaths();
+ const options=[['Inbox.md','Inbox'],...(state.pins||[]).filter(p=>p.toLowerCase()!=='inbox.md'&&notes.has(p)).map(p=>[p,displayName(p)])];
+ select.replaceChildren(...options.map(([value,label])=>{const o=document.createElement('option');o.value=value;o.textContent=label;return o;}));
+ select.value=options.some(o=>o[0]===captureTarget)?captureTarget:'Inbox.md';
+}
+async function renderHome(){
+ $('#home-date').textContent=new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
+ $('#home-title').textContent=state.name||'Home';
+ renderCaptureTargets();
+ const request=homeLoad=api('search-index');const index=await request;
+ if(homeLoad!==request||active)return;
+ searchIndex=index;
+ const notes=(index.find(b=>b.current)||{}).notes||[],byPath=new Map(notes.map(n=>[n.path,n])),paths=notePaths();
+ const soon=upcoming(notes,{limit:8});
+ fillList('#home-upcoming','#upcoming-empty',soon.items.map(item=>({badge:item.label,tone:item.days<0?'past':item.days<=7?'soon':'',primary:item.title,title:item.text,secondary:item.name,path:item.path,open:async()=>{await openNote(item.path);revealSearchLine({line:item.line,text:item.text},[]);}})));
+ fillList('#home-pinned','#pinned-empty',(state.pins||[]).filter(p=>paths.has(p)).map(p=>({icon:state.icons?.[p]||'note',primary:displayName(p),secondary:firstLine(byPath.get(p))||folderLabel(p),path:p,open:()=>openNote(p)})));
+ const recent=[...notes].sort((a,b)=>b.modified-a.modified).slice(0,6);
+ fillList('#home-recent','#recent-empty',recent.map(n=>({icon:state.icons?.[n.path]||'note',primary:n.name,secondary:[folderLabel(n.path),ago(n.modified)].filter(Boolean).join(' · '),path:n.path,open:()=>openNote(n.path)})));
+}
+async function capture(){
+ const input=$('#capture-input'),text=input.value.replace(/\s+/g,' ').trim();if(!text){input.focus();return;}
+ let target=$('#capture-target').value;captureTarget=target;
+ if(!notePaths().has(target)){const result=await api('create',parentOf(target),displayName(target),'note');state.tree=result.tree;target=result.path;renderTree();}
+ const content=await api('read',target);
+ await api('write',target,content+(content&&!content.endsWith('\n')?'\n':'')+'- '+text+'\n');
+ input.value='';$('#capture-status').textContent=`Added to ${displayName(target)}`;clearTimeout(captureTimer);captureTimer=setTimeout(()=>$('#capture-status').textContent='',4000);
+ await renderHome();input.focus();
+}
+async function togglePin(path){const pins=state.pins||[];state.pins=await api('set-pins',pins.includes(path)?pins.filter(p=>p!==path):[...pins,path]);if(!active&&state.root)await renderHome();}
+async function refresh(){state=await api('init');pruneTreeState();renderTree();renderTabs();scheduleSessionSave();}
 async function choose(){await flush();await persistSession();const result=await api('choose');if(result)await restoreWorkspace(result);}
 let repositoryBusy=false;
 async function repositoryAction(action){
@@ -92,7 +179,7 @@ function renderRepositories(){
     if(!confirmed)return;
     if(folder===state.root){await flush();await persistSession();}
    const result=await api('remove-repository',folder);state.repositories=result.repositories;
-   if(result.closed)await restoreWorkspace({...state,root:'',name:'',tree:[],last:'',icons:{},session:null,mode});
+   if(result.closed)await restoreWorkspace({...state,root:'',name:'',tree:[],last:'',icons:{},pins:[],session:null,mode});
    renderRepositories();removed=true;
   });
    if(removed){const options=list.querySelectorAll('.repository-option');(options[Math.min(index,options.length-1)]||$('#repository-add')).focus();}
@@ -131,14 +218,14 @@ async function create(type,parent=selectedFolder){
 }
 async function rename(item, provided){await flush();const name=provided??await modal({title:'Rename '+(item.type==='folder'?'folder':'note'),value:item.name,submit:'Rename'});if(name===null)return;await persistSession();const next=await api('rename',item.path,name);const newActive=active===item.path?next:active.startsWith(item.path+'\\')?next+active.slice(item.path.length):active;remapTreeState(item.path,next);await refresh();if(newActive)await openNote(newActive,{reveal:false,preserveView:true});}
 async function move(item){await flush();const folders=['',...flatten().filter(n=>n.type==='folder'&&n.path!==item.path&&!n.path.startsWith(item.path+'\\')).map(n=>n.path)];const parent=await modal({title:'Move '+item.name,submit:'Move',folders});if(parent===null)return;await persistSession();const next=await api('move',item.path,parent);const newActive=active===item.path?next:active.startsWith(item.path+'\\')?next+active.slice(item.path.length):active;remapTreeState(item.path,next);expanded.add(parent);await refresh();if(newActive)await openNote(newActive,{reveal:false,preserveView:true});}
-async function trash(item){await flush();const answer=await modal({title:'Move to Recycle Bin?',description:item.type==='folder'?`“${item.name}” and everything inside it will be moved to the Recycle Bin.`:`“${item.name}” will be moved to the Recycle Bin.`,confirm:true,submit:'Move to Recycle Bin'});if(!answer)return;await persistSession();await api('trash',item.path);if(active===item.path||active.startsWith(item.path+'\\'))clearNote();else if(active)await openNote(active,{reveal:false,preserveView:true});selectedFolder='';await refresh();}
+async function trash(item){await flush();const answer=await modal({title:'Move to Recycle Bin?',description:item.type==='folder'?`“${item.name}” and everything inside it will be moved to the Recycle Bin.`:`“${item.name}” will be moved to the Recycle Bin.`,confirm:true,submit:'Move to Recycle Bin'});if(!answer)return;await persistSession();await api('trash',item.path);const inside=p=>p===item.path||p.startsWith(item.path+'\\');const closing=inside(active);tabs=tabs.filter(p=>!inside(p));if(closing){dirty=false;active='';}selectedFolder='';await refresh();if(closing)await showHome();else if(active)await openNote(active,{reveal:false,preserveView:true});else if(state.root)await renderHome();}
 async function reload(item){if(dirty&&active===item.path){const answer=await modal({title:'Reload from disk?',description:'Unsaved edits in this note will be discarded. Copy anything you want to keep before continuing.',confirm:true,submit:'Reload'});if(!answer)return;clearTimeout(timer);await saving.catch(()=>{});dirty=false;}await openNote(item.path);}
 let contextReturnFocus=null;
 function showMenu(e,item=null){
  e.preventDefault();e.stopPropagation();contextReturnFocus=document.activeElement;
  const menu=$('#context');menu.replaceChildren();const parent=item?(item.type==='folder'?item.path:parentOf(item.path)):'';
  const items=[['New note',()=>create('note',parent),'compose'],['New folder',()=>create('folder',parent),'folder-plus']];
-  if(item){if(item.type==='note')items.push(['Reload from disk',()=>reload(item),'refresh'],['Change icon…',()=>chooseIcon(item),'palette']);items.push(['Rename',()=>rename(item),'compose'],['Move to…',()=>move(item),'folder'],['Move to Recycle Bin',()=>trash(item),'archive']);}
+  if(item){if(item.type==='note'){const pinned=(state.pins||[]).includes(item.path);items.push([pinned?'Unpin from Home':'Pin to Home',()=>togglePin(item.path),'pin'],['Reload from disk',()=>reload(item),'refresh'],['Change icon…',()=>chooseIcon(item),'palette']);if(tabs.includes(item.path))items.push(['Close tab',()=>closeTab(item.path),'x']);}items.push(['Rename',()=>rename(item),'compose'],['Move to…',()=>move(item),'folder'],['Move to Recycle Bin',()=>trash(item),'archive']);}
  for(const [label,fn,glyph]of items){const button=document.createElement('button');button.innerHTML=icon(glyph);const text=document.createElement('span');text.textContent=label;button.append(text);button.setAttribute('role','menuitem');if(label.includes('Recycle'))button.className='danger';button.onclick=attempt(async()=>{menu.hidden=true;await fn();});menu.append(button);}
  menu.hidden=false;const bounds=e.target?.getBoundingClientRect?.();const x=e.clientX||bounds?.left||12,y=e.clientY||bounds?.bottom||80;
  menu.style.left=Math.max(8,Math.min(x,innerWidth-menu.offsetWidth-8))+'px';menu.style.top=Math.max(8,Math.min(y,innerHeight-menu.offsetHeight-8))+'px';menu.querySelector('button').focus();
@@ -153,7 +240,7 @@ $('#format-bar').querySelectorAll('button').forEach(b=>b.onclick=()=>format(b.da
 $('#note-title').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#note-title').blur();editor.focus();}if(e.key==='Escape'){$('#note-title').value=displayName(active);editor.focus();}});
 $('#note-title').addEventListener('blur',attempt(async()=>{if(active&&$('#note-title').value!==displayName(active)){try{await rename({path:active,name:displayName(active),type:'note'},$('#note-title').value);}finally{$('#note-title').value=displayName(active);}}}));
 $('#preview').addEventListener('click',attempt(async e=>{const link=e.target.closest('a');if(link){e.preventDefault();const href=link.getAttribute('href');if(/^https?:\/\//i.test(href))await api('external',href);else{const rel=resolveNoteLink(active,href);const target=rel&&flatten().find(n=>n.type==='note'&&n.path.toLowerCase()===rel.toLowerCase());if(target)await openNote(target.path);}}}));
-$('#open-folder').onclick=showRepositories;$('#welcome-open').onclick=attempt(choose);$('#welcome-new').onclick=attempt(()=>create('note',''));$('#folder-label').onclick=()=>{selectedFolder='';renderTree();scheduleSessionSave();};$('#refresh').onclick=attempt(async()=>{await flush();await persistSession();await refresh();if(active)await openNote(active,{reveal:false,preserveView:true});});$('#edit-mode').onclick=()=>showMode('edit');$('#preview-mode').onclick=()=>showMode('preview');$('#collapse').onclick=()=>toggleSidebar(true);$('#expand').onclick=()=>toggleSidebar(false);$('#note-menu').onclick=e=>{if(active)showMenu(e,{path:active,name:displayName(active),type:'note'});};
+$('#open-folder').onclick=showRepositories;$('#home-tab').onclick=attempt(()=>active?showHome():null);$('#browse-toggle').onclick=()=>toggleSidebar(!$('#app').classList.contains('sidebar-hidden'));$('#new-in-list').onclick=attempt(()=>create('note'));$('#capture').onsubmit=e=>{e.preventDefault();attempt(capture)();};$('#capture-target').onchange=()=>{captureTarget=$('#capture-target').value;};$('#welcome-open').onclick=attempt(choose);$('#welcome-new').onclick=attempt(()=>create('note',''));$('#folder-label').onclick=()=>{selectedFolder='';renderTree();scheduleSessionSave();};$('#refresh').onclick=attempt(async()=>{await flush();await persistSession();await refresh();if(active)await openNote(active,{reveal:false,preserveView:true});else if(state.root)await renderHome();});$('#edit-mode').onclick=()=>showMode('edit');$('#preview-mode').onclick=()=>showMode('preview');$('#note-menu').onclick=e=>{if(active)showMenu(e,{path:active,name:displayName(active),type:'note'});};
 for(const action of ['minimize','maximize','close'])$('#'+action).onclick=attempt(()=>api('window',action));
 let preparingToClose=false;
 window.stillEvents.beforeClose(attempt(async()=>{
@@ -162,30 +249,42 @@ window.stillEvents.beforeClose(attempt(async()=>{
  try{await flush();await persistSession();await api('ready-close');}
  finally{preparingToClose=false;document.body.inert=false;}
 }));
-document.addEventListener('keydown',attempt(async e=>{if($('#modal').open||$('#icon-dialog').open||$('#repositories-dialog').open||$('#search-dialog').open)return;if(e.ctrlKey){const key=e.key.toLowerCase();if(key==='k'||key==='p'||(key==='f'&&e.shiftKey)){e.preventDefault();await openSearch();return;}if(['s','n','b','i','e','\\'].includes(key)){e.preventDefault();if(key==='s')await flush();if(key==='n')await create(e.shiftKey?'folder':'note');if(key==='b')format('bold');if(key==='i')format('italic');if(key==='e')showMode(mode==='edit'?'preview':'edit');if(key==='\\')toggleSidebar(!$('#app').classList.contains('sidebar-hidden'));}}if(e.key==='Tab'&&e.target===editor&&!busy){e.preventDefault();editor.setRangeText('  ',editor.selectionStart,editor.selectionEnd,'end');editor.dispatchEvent(new Event('input'));}}));
+document.addEventListener('keydown',attempt(async e=>{if($('#modal').open||$('#icon-dialog').open||$('#repositories-dialog').open||$('#search-dialog').open)return;if(e.ctrlKey&&e.key==='Tab'){e.preventDefault();await cycleTab(e.shiftKey?-1:1);return;}if(e.altKey&&e.key==='Home'){e.preventDefault();if(active)await showHome();return;}if(e.ctrlKey&&!e.shiftKey&&e.key.toLowerCase()==='w'){e.preventDefault();if(active)await closeTab(active);return;}if(e.ctrlKey){const key=e.key.toLowerCase();if(key==='k'||key==='p'||(key==='f'&&e.shiftKey)){e.preventDefault();await openSearch();return;}if(['s','n','b','i','e','\\'].includes(key)){e.preventDefault();if(key==='s')await flush();if(key==='n')await create(e.shiftKey?'folder':'note');if(key==='b')format('bold');if(key==='i')format('italic');if(key==='e')showMode(mode==='edit'?'preview':'edit');if(key==='\\')toggleSidebar(!$('#app').classList.contains('sidebar-hidden'));}}if(e.key==='Tab'&&!e.ctrlKey&&e.target===editor&&!busy){e.preventDefault();editor.setRangeText('  ',editor.selectionStart,editor.selectionEnd,'end');editor.dispatchEvent(new Event('input'));}}));
 window.addEventListener('resize',resize);
 
 let preferencesPending=Promise.resolve(),sidebarWidth=280,draggedPath='',dropBusy=false;
 function savePreferences(values){preferencesPending=preferencesPending.catch(()=>{}).then(()=>api('preferences',values));preferencesPending.catch(e=>toast(e.message));}
 function captureNoteView(){return {path:active,scroll:$('#writing-area').scrollTop,selectionStart:editor.selectionStart,selectionEnd:editor.selectionEnd,selectionDirection:editor.selectionDirection};}
 function restoreNoteView(view){const length=editor.value.length;editor.setSelectionRange(Math.min(view.selectionStart||0,length),Math.min(view.selectionEnd||0,length),view.selectionDirection||'none');$('#writing-area').scrollTop=view.scroll||0;}
-function captureSession(){return {expanded:[...expanded],selectedFolder,treeScroll:$('#tree').scrollTop,note:captureNoteView()};}
+function captureSession(){return {expanded:[...expanded],selectedFolder,treeScroll:$('#tree').scrollTop,tabs,view:active||HOME,note:captureNoteView()};}
 async function persistSession(){
  clearTimeout(sessionTimer);
- if(sessionReady&&!restoringSession)savePreferences({mode,sidebarWidth,sidebarHidden:$('#app').classList.contains('sidebar-hidden'),workspaceRoot:state.root,session:captureSession()});
+ if(sessionReady&&!restoringSession)savePreferences({mode,sidebarWidth,browseOpen:!$('#app').classList.contains('sidebar-hidden'),workspaceRoot:state.root,session:captureSession()});
  await preferencesPending;
 }
 function scheduleSessionSave(){if(!sessionReady||restoringSession)return;clearTimeout(sessionTimer);sessionTimer=setTimeout(()=>{persistSession().catch(()=>{});},250);}
-function pruneTreeState(){const folders=new Set(flatten().filter(n=>n.type==='folder').map(n=>n.path));expanded=new Set([...expanded].filter(p=>folders.has(p)));if(!folders.has(selectedFolder))selectedFolder='';}
-function remapTreeState(old,next){const mapped=p=>p===old?next:p.startsWith(old+'\\')?next+p.slice(old.length):p;expanded=new Set([...expanded].map(mapped));selectedFolder=mapped(selectedFolder);}
+function pruneTreeState(){const notes=notePaths();tabs=tabs.filter(p=>notes.has(p));for(const p of tabViews.keys())if(!notes.has(p))tabViews.delete(p);const folders=new Set(flatten().filter(n=>n.type==='folder').map(n=>n.path));expanded=new Set([...expanded].filter(p=>folders.has(p)));if(!folders.has(selectedFolder))selectedFolder='';}
+function remapTreeState(old,next){const mapped=p=>p===old?next:p.startsWith(old+'\\')?next+p.slice(old.length):p;expanded=new Set([...expanded].map(mapped));selectedFolder=mapped(selectedFolder);tabs=tabs.map(mapped);tabViews=new Map([...tabViews].map(([p,v])=>[mapped(p),v]));captureTarget=mapped(captureTarget);}
 async function restoreWorkspace(next){
  clearTimeout(sessionTimer);restoringSession=true;sessionReady=false;
  try{
-  clearNote();state=next;mode=state.mode||mode;expanded=new Set(state.session?.expanded||[]);selectedFolder=state.session?.selectedFolder||'';pruneTreeState();renderTree();
-  const note=flatten().find(n=>n.type==='note'&&n.path===state.last)||flatten().find(n=>n.type==='note');
-  if(note)await openNote(note.path,{reveal:!state.session});
+  resetNote();tabs=[];tabViews.clear();state=next;mode=state.mode||mode;expanded=new Set(state.session?.expanded||[]);selectedFolder=state.session?.selectedFolder||'';pruneTreeState();renderTree();
+  const notes=notePaths(),session=state.session,saved=session?.note;
+  if(saved?.path&&notes.has(saved.path))tabViews.set(saved.path,saved);
+  if(session?.view){
+   // Tabs and the open view as they were.
+   tabs=session.tabs.filter(p=>notes.has(p));
+   if(session.view!==HOME&&tabs.includes(session.view))await openNote(session.view,{reveal:false});else await showHome();
+  }else if(session){
+   // Saved before tabs: start on Home, with the note that was open in a tab.
+   const last=[saved?.path,state.last].find(p=>p&&notes.has(p));if(last)tabs=[last];
+   await showHome();
+  }else{
+   const note=notes.has(state.last)?state.last:flatten().find(n=>n.type==='note')?.path;
+   if(note)await openNote(note);else await showHome();
+  }
   await new Promise(requestAnimationFrame);
-  if(note&&state.session?.note.path===note.path)restoreNoteView(state.session.note);
+  if(active&&saved?.path===active)restoreNoteView(saved);
   $('#tree').scrollTop=state.session?.treeScroll||0;
  }finally{restoringSession=false;sessionReady=true;}
  scheduleSessionSave();
@@ -217,7 +316,7 @@ document.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('Files
 async function chooseIcon(item){if(item.type!=='note')return;const dialog=$('#icon-dialog');const grid=$('#icon-grid');grid.replaceChildren();for(const id of [null,...iconCatalog]){const b=document.createElement('button');b.type='button';b.className='icon-choice';b.innerHTML=icon(id||'note');b.title=id?id.charAt(0).toUpperCase()+id.slice(1):'Default';b.setAttribute('aria-label',b.title);b.setAttribute('aria-pressed',(state.icons?.[item.path]||null)===id);b.onclick=attempt(async()=>{state.icons=await api('set-icon',item.path,id);renderTree();dialog.close();});grid.append(b);}$('#icon-close').onclick=()=>dialog.close();dialog.showModal();}
 attempt(async()=>{const initial=await api('init');
  // init shows (and maybe maximizes) the window; ask again, since the change event can beat the listener.
- attempt(async()=>updateWindowControls(await api('window-state')))();applyTheme(initial.appearance,initial.accentColor);sidebarWidth=initial.sidebarWidth||280;applySidebarWidth();toggleSidebar(initial.sidebarHidden===true,false);await restoreWorkspace(initial);})();
+ attempt(async()=>updateWindowControls(await api('window-state')))();applyTheme(initial.appearance,initial.accentColor);sidebarWidth=initial.sidebarWidth||280;applySidebarWidth();toggleSidebar(initial.browseOpen!==true,false);await restoreWorkspace(initial);})();
 
 function updateWindowControls(state){const maximized=state.maximized;const button=$('#maximize');button.title=maximized?'Restore down':'Maximize';button.setAttribute('aria-label',button.title);button.innerHTML=maximized?'<svg class="caption-icon" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 3.5v-2h6.5V8h-2"/><rect x="1.5" y="4" width="6.5" height="6.5"/></svg>':'<svg class="caption-icon" viewBox="0 0 12 12" aria-hidden="true"><rect x="1.5" y="1.5" width="9" height="9"/></svg>';document.body.classList.toggle('window-maximized',maximized);}
 window.stillEvents.windowState(updateWindowControls);
@@ -244,7 +343,7 @@ function renderUpdate(next){
  button.classList.toggle('primary',status==='ready'||status==='installing');
  button.setAttribute('aria-label',`Still Notes ${versionLabel} · ${action}`);
  button.title=status==='ready'?`Restart to install Still Notes ${next.version}. Otherwise it installs when you close.`:next.message||action;
- for(const target of [$('#expand'),$('#settings')])target.classList.toggle('has-update',status==='ready');
+ $('#settings').classList.toggle('has-update',status==='ready');
  $('#settings').setAttribute('aria-label',status==='ready'?'Settings · Update ready':'Settings');
 }
 window.stillEvents.updateState(renderUpdate);
@@ -305,7 +404,7 @@ $('#settings-close').onclick=()=>$('#settings-dialog').close();
 window.stillEvents.accentColor?.(color=>{applyTheme(undefined,color);if($('#settings-dialog').open)renderAppearance();});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if($('#settings-dialog').open)renderAppearance();});
 
-// Search: Ctrl+K (or Ctrl+P, Ctrl+Shift+F) or the sidebar's Search button. It looks
+// Search: Ctrl+K (or Ctrl+P, Ctrl+Shift+F) or the Search button in the title bar. It looks
 // through every saved notebook by title, folder and text, including link addresses.
 // With an empty query it lists recently changed notes. Enter opens the note at the
 // matching line; Shift+Enter opens that line's link in the browser.

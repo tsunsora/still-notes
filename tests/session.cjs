@@ -3,10 +3,10 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
 (async()=>{
  const temp=await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(),'still-session-'))),data=path.join(temp,'profile'),a=path.join(temp,'Alpha'),b=path.join(temp,'Beta');
  await fs.mkdir(data);await fs.mkdir(path.join(a,'Projects','Nested'),{recursive:true});await fs.mkdir(path.join(a,'Reference'));await fs.mkdir(path.join(b,'Work'),{recursive:true});
- for(let i=0;i<30;i++)await fs.mkdir(path.join(a,'Z'+String(i).padStart(2,'0')));
+ for(let i=0;i<60;i++)await fs.mkdir(path.join(a,'Z'+String(i).padStart(2,'0')));
  await fs.writeFile(path.join(a,'Projects','Nested','Deep.md'),Array.from({length:180},(_,i)=>`Paragraph ${i}: A long note to restore the reading position.\n\n`).join(''));
  await fs.writeFile(path.join(a,'Reference','Links.md'),'Reference links');await fs.writeFile(path.join(b,'Other.md'),'Other workspace');
- await fs.writeFile(path.join(data,'settings.json'),JSON.stringify({root:a,last:path.join('Projects','Nested','Deep.md')}));
+ await fs.writeFile(path.join(data,'settings.json'),JSON.stringify({root:a,last:path.join('Projects','Nested','Deep.md'),browseOpen:true}));
  let app,page;
  const launch=async()=>{app=await start({STILL_TEST_DATA:data});page=app.page;await page.waitForFunction(()=>document.querySelector('#note-title').value==='Deep');};
  const close=async()=>{await page.locator('#close').click();await app.waitExit();};
@@ -23,9 +23,9 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
   await page.locator('#sidebar-resize').press('Home');await page.locator('#sidebar-resize').press('ArrowRight');
   await page.locator('#preview-mode').click();
   await page.getByRole('button',{name:'Maximize',exact:true}).click();await page.getByRole('button',{name:'Restore down',exact:true}).waitFor();
-  await page.locator('#collapse').click();await page.waitForTimeout(300);
+  await page.locator('#browse-toggle').click();await page.waitForTimeout(300);
   const view=await page.evaluate(()=>{const editor=document.querySelector('#editor');editor.setSelectionRange(17,43,'backward');document.querySelector('#writing-area').scrollTop=700;document.querySelector('#tree').scrollTop=100;return {scroll:document.querySelector('#writing-area').scrollTop,tree:document.querySelector('#tree').scrollTop};});
-  assert(view.scroll>0&&view.tree>0);
+  assert(view.scroll>0&&view.tree>0,JSON.stringify(view));
   await close();
 
   await launch();
@@ -40,7 +40,7 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
   assert.deepEqual(await page.locator('#editor').evaluate(el=>[el.selectionStart,el.selectionEnd,el.selectionDirection]),[17,43,'backward']);
   await page.getByRole('button',{name:'Restore down',exact:true}).click();await page.getByRole('button',{name:'Maximize',exact:true}).waitFor();
   assert.deepEqual(await normalBounds(),normal);
-  await page.locator('#expand').click();await page.waitForTimeout(300);
+  await page.locator('#browse-toggle').click();await page.waitForTimeout(300);
   assert.equal(Math.round((await page.locator('#sidebar').boundingBox()).width),236);
   assert.equal(await page.locator('#tree').evaluate(el=>el.scrollTop),view.tree);
 
