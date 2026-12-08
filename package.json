@@ -10,7 +10,7 @@
     "start": "tauri dev",
     "build": "tauri build",
     "sign-update": "node scripts/sign-update.cjs",
-    "test": "node --test tests/note-links.test.cjs && npm run build:frontend && cargo test --manifest-path src-tauri/Cargo.toml",
+    "test": "node --test tests/note-links.test.cjs tests/search.test.cjs && npm run build:frontend && cargo test --manifest-path src-tauri/Cargo.toml",
     "test:integration": "node tests/run-integration.cjs",
     "prepare-release": "node scripts/prepare-release.cjs"
   },

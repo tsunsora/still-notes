@@ -2,6 +2,7 @@ import {marked} from '../node_modules/marked/lib/marked.esm.js';
 const $=s=>document.querySelector(s);
 import {icons,iconCatalog} from './icons.js';
 import {resolveNoteLink} from './note-links.mjs';
+import {search as searchNotes,tokenize,highlight,normalize} from './search.mjs';
 import {applyTheme,applyCachedTheme,currentAppearance,currentAccent,presets,paletteStyles,scheme,seedColor,isDark} from './theme.js';
 applyCachedTheme();
 function icon(name){return icons[name]||icons.note;}
@@ -161,7 +162,7 @@ window.stillEvents.beforeClose(attempt(async()=>{
  try{await flush();await persistSession();await api('ready-close');}
  finally{preparingToClose=false;document.body.inert=false;}
 }));
-document.addEventListener('keydown',attempt(async e=>{if($('#modal').open||$('#icon-dialog').open||$('#repositories-dialog').open)return;if(e.ctrlKey){const key=e.key.toLowerCase();if(['s','n','b','i','e','\\'].includes(key)){e.preventDefault();if(key==='s')await flush();if(key==='n')await create(e.shiftKey?'folder':'note');if(key==='b')format('bold');if(key==='i')format('italic');if(key==='e')showMode(mode==='edit'?'preview':'edit');if(key==='\\')toggleSidebar(!$('#app').classList.contains('sidebar-hidden'));}}if(e.key==='Tab'&&e.target===editor&&!busy){e.preventDefault();editor.setRangeText('  ',editor.selectionStart,editor.selectionEnd,'end');editor.dispatchEvent(new Event('input'));}}));
+document.addEventListener('keydown',attempt(async e=>{if($('#modal').open||$('#icon-dialog').open||$('#repositories-dialog').open||$('#search-dialog').open)return;if(e.ctrlKey){const key=e.key.toLowerCase();if(key==='k'||key==='p'||(key==='f'&&e.shiftKey)){e.preventDefault();await openSearch();return;}if(['s','n','b','i','e','\\'].includes(key)){e.preventDefault();if(key==='s')await flush();if(key==='n')await create(e.shiftKey?'folder':'note');if(key==='b')format('bold');if(key==='i')format('italic');if(key==='e')showMode(mode==='edit'?'preview':'edit');if(key==='\\')toggleSidebar(!$('#app').classList.contains('sidebar-hidden'));}}if(e.key==='Tab'&&e.target===editor&&!busy){e.preventDefault();editor.setRangeText('  ',editor.selectionStart,editor.selectionEnd,'end');editor.dispatchEvent(new Event('input'));}}));
 window.addEventListener('resize',resize);
 
 let preferencesPending=Promise.resolve(),sidebarWidth=280,draggedPath='',dropBusy=false;
@@ -303,3 +304,106 @@ $('#settings').onclick=()=>{renderAppearance();renderUpdate(updateState);$('#set
 $('#settings-close').onclick=()=>$('#settings-dialog').close();
 window.stillEvents.accentColor?.(color=>{applyTheme(undefined,color);if($('#settings-dialog').open)renderAppearance();});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if($('#settings-dialog').open)renderAppearance();});
+
+// Search: Ctrl+K (or Ctrl+P, Ctrl+Shift+F) or the sidebar's Search button. It looks
+// through every saved notebook by title, folder and text, including link addresses.
+// With an empty query it lists recently changed notes. Enter opens the note at the
+// matching line; Shift+Enter opens that line's link in the browser.
+let searchIndex=[],searchResults=[],searchOptions=[],searchActive=0,searchReturnFocus=null,searchLoad=null;
+function appendHighlighted(target,text,tokens){for(const part of highlight(text,tokens)){if(part.match){const mark=document.createElement('mark');mark.textContent=part.text;target.append(mark);}else target.append(part.text);}}
+function siteName(url){try{return new URL(url).hostname.replace(/^www\./,'');}catch{return url;}}
+function renderSearch(){
+ const query=$('#search-input').value,tokens=tokenize(query),list=$('#search-results');
+ searchResults=searchNotes(searchIndex,query);searchOptions=[];list.replaceChildren();
+ $('#search-heading').textContent='Recently changed';$('#search-heading').hidden=!!tokens.length||!searchResults.length;
+ const multiple=searchIndex.length>1;
+ for(const result of searchResults){
+  const add=(option,kind,line=null)=>{option.id='search-option-'+searchOptions.length;option.setAttribute('role','option');option.dataset.index=searchOptions.length;option.className='search-option '+kind;searchOptions.push({result,line});option.onpointermove=()=>{if(searchActive!==+option.dataset.index)setSearchActive(+option.dataset.index,false);};option.onclick=e=>{e.preventDefault();chooseSearch(+option.dataset.index,false);};list.append(option);return option;};
+  const row=add(document.createElement('div'),'search-note');
+  const glyph=document.createElement('span');glyph.className='search-icon';glyph.innerHTML=icon(result.icon||'note');
+  const text=document.createElement('span');text.className='search-text';
+  const title=document.createElement('span');title.className='search-title';appendHighlighted(title,result.name,tokens);
+  const where=document.createElement('span');where.className='search-where';const location=[multiple?result.notebook:'',...(result.folder?result.folder.split('\\'):[])].filter(Boolean).join(' / ');appendHighlighted(where,location,tokens);
+  text.append(title);if(location)text.append(where);row.append(glyph,text);
+  for(const line of result.lines){
+   const option=add(document.createElement('div'),'search-line',line);
+   const snippet=document.createElement('span');snippet.className='search-snippet';appendHighlighted(snippet,line.text,tokens);option.append(snippet);
+   if(line.links.length===1){const open=document.createElement('button');open.type='button';open.tabIndex=-1;open.className='icon search-link';open.innerHTML=icon('open-in-new');open.title='Open '+siteName(line.links[0])+' in your browser (Shift+Enter)';open.setAttribute('aria-label',open.title);open.onclick=e=>{e.preventDefault();e.stopPropagation();chooseSearch(+option.dataset.index,true);};option.append(open);}
+  }
+ }
+ const empty=$('#search-empty');
+ empty.textContent=searchResults.length?'':tokens.length?`No notes match “${query.trim()}”.`:searchIndex.some(b=>b.notes?.length)?'':'No notes yet. Open a notes folder to search it.';
+ empty.hidden=!empty.textContent;
+ setSearchActive(0,true);
+}
+function setSearchActive(index,scroll=true){
+ searchActive=Math.max(0,Math.min(index,searchOptions.length-1));
+ const options=$('#search-results').querySelectorAll('[role=option]');
+ options.forEach((o,i)=>o.setAttribute('aria-selected',i===searchActive));
+ const current=options[searchActive];
+ if(current){$('#search-input').setAttribute('aria-activedescendant',current.id);if(scroll)current.scrollIntoView({block:'nearest'});}
+ else $('#search-input').removeAttribute('aria-activedescendant');
+}
+async function loadSearchIndex(){
+ const request=searchLoad=api('search-index');
+ const next=await request;
+ if(searchLoad!==request)return;
+ searchIndex=next;if($('#search-dialog').open)renderSearch();
+}
+async function openSearch(){
+ const dialog=$('#search-dialog');if(dialog.open)return;
+ $('#context').hidden=true;searchReturnFocus=document.activeElement;
+ $('#search-input').value='';renderSearch();dialog.showModal();$('#search-input').focus();
+ // Save first so the current note's latest text is searchable.
+ await flush().catch(()=>{});
+ await loadSearchIndex();
+}
+function closeSearch(){const dialog=$('#search-dialog');if(dialog.open)dialog.close();}
+$('#search-dialog').addEventListener('close',()=>{searchLoad=null;if(searchReturnFocus?.isConnected)searchReturnFocus.focus();searchReturnFocus=null;});
+$('#search-close').onclick=closeSearch;
+$('#search-open').onclick=attempt(openSearch);
+$('#search-input').addEventListener('input',renderSearch);
+$('#search-input').addEventListener('keydown',e=>{
+ if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(searchOptions.length)setSearchActive((searchActive+(e.key==='ArrowDown'?1:-1)+searchOptions.length)%searchOptions.length);}
+ else if(e.key==='PageDown'||e.key==='PageUp'){e.preventDefault();setSearchActive(searchActive+(e.key==='PageDown'?8:-8));}
+ else if(e.key==='Enter'){e.preventDefault();if(searchOptions.length)chooseSearch(searchActive,e.shiftKey);}
+});
+// Click outside the panel closes it, like the other dialogs' backdrops.
+$('#search-dialog').addEventListener('click',e=>{if(e.target!==$('#search-dialog'))return;const box=$('#search-dialog').getBoundingClientRect();if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)closeSearch();});
+const chooseSearch=attempt(async(index,openLink)=>{
+ const choice=searchOptions[index];if(!choice)return;
+ const {result,line}=choice;
+ const link=openLink?(line?line.links[0]:null):null;
+ if(openLink){if(link)await api('external',link);return;}
+ closeSearch();
+ if(result.root.toLowerCase()!==state.root.toLowerCase()){
+  await flush();await persistSession();
+  const next=await api('switch-repository',result.root);await restoreWorkspace(next);
+ }
+ if(active!==result.path)await openNote(result.path);
+ if(line)revealSearchLine(line,tokenize($('#search-input').value));
+ else if(mode==='edit')editor.focus();
+});
+// Brings the matching line into view: selected in Write, briefly marked in Read.
+function revealSearchLine(line,tokens){
+ const area=$('#writing-area'),lines=editor.value.split('\n');
+ if(line.line>=lines.length)return;
+ if(mode==='edit'){
+  const start=lines.slice(0,line.line).reduce((n,l)=>n+l.length+1,0),end=start+lines[line.line].length;
+  editor.focus({preventScroll:true});editor.setSelectionRange(start,end);
+  // The editor grows to fit its text, so the page scrolls rather than the textarea.
+  const mirror=document.createElement('div'),style=getComputedStyle(editor);
+  for(const p of ['fontFamily','fontSize','fontWeight','lineHeight','letterSpacing','paddingTop','paddingRight','paddingBottom','paddingLeft','borderTopWidth','borderLeftWidth','borderRightWidth','boxSizing','tabSize'])mirror.style[p]=style[p];
+  Object.assign(mirror.style,{position:'absolute',visibility:'hidden',whiteSpace:'pre-wrap',overflowWrap:'break-word',width:editor.clientWidth+'px',top:'0',left:'-9999px'});
+  mirror.textContent=editor.value.slice(0,start)+'\u200b';document.body.append(mirror);
+  const offset=mirror.scrollHeight;mirror.remove();
+  const top=editor.getBoundingClientRect().top-area.getBoundingClientRect().top+area.scrollTop+offset;
+  area.scrollTop=Math.max(0,top-area.clientHeight/3);
+  scheduleSessionSave();
+ }else{
+  const wanted=normalize(line.text.replace(/…/g,'')).trim();
+  const blocks=[...$('#preview').querySelectorAll('h1,h2,h3,h4,h5,h6,p,li,td,th,blockquote,pre')];
+  const hit=blocks.find(b=>normalize(b.textContent).includes(wanted))||blocks.find(b=>tokens.every(t=>normalize(b.textContent).includes(t)));
+  if(hit){hit.scrollIntoView({block:'center'});hit.classList.remove('search-hit');void hit.offsetWidth;hit.classList.add('search-hit');setTimeout(()=>hit.classList.remove('search-hit'),2200);}
+ }
+}
