@@ -15,6 +15,8 @@ const skip=new Set(['update-public-key.pem','icon-catalog.json','icon.png','icon
 (async()=>{
  await fs.rm(dist,{recursive:true,force:true});
  await fs.cp(path.join(root,'src'),path.join(dist,'src'),{recursive:true,filter:source=>!skip.has(path.basename(source))});
+ const lightLogo='docs/icon-light-mode.svg';
+ await fs.cp(path.join(root,lightLogo),path.join(dist,lightLogo));
  for(const entry of vendor)await fs.cp(path.join(root,'node_modules',entry),path.join(dist,'vendor',entry),{recursive:true,filter:source=>!/\.(ts|map|md)$/.test(source)});
  for(const name of await fs.readdir(path.join(dist,'src'))){
   if(!/\.(html|js|mjs)$/.test(name))continue;

@@ -1,11 +1,12 @@
 {
   "name": "still-notes",
   "productName": "Still Notes",
-  "version": "2.3.0",
+  "version": "2.3.1",
   "description": "A quiet space for Markdown notes",
   "author": "Still Notes",
   "license": "MIT",
   "scripts": {
+    "build:logo": "node scripts/build-logo.cjs",
     "build:frontend": "node scripts/build-frontend.cjs",
     "start": "tauri dev",
     "build": "tauri build",

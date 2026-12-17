@@ -153,6 +153,7 @@ npm start
 | Command | Result |
 | --- | --- |
 | `npm start` | Runs the app from source |
+| `npm run build:logo` | Regenerates the light and dark SVGs, 1024px PNGs, and Windows icons for the app and installer |
 | `npm test` | Unit tests: Rust (updater, session state and tabs, note storage, paths, search) plus relative links, search matching, and dates in notes |
 | `npm run test:integration` | All UI and integration checks; first run `npm run build:frontend` and `cargo build --features test-hooks --manifest-path src-tauri/Cargo.toml` |
 | `npm run build` | The app and its installer under `src-tauri/target/release` |
