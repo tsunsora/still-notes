@@ -23,8 +23,14 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
   assert.equal(await page.locator('#app').evaluate(el=>el.classList.contains('sidebar-hidden')),true);
   assert.equal(await page.locator('#browse-toggle').getAttribute('aria-pressed'),'false');
 
+  // Home moves within the menu. Alt+Home belongs to the app even while the menu has focus.
+  await page.locator('#note-menu').click();
+  await page.keyboard.press('End');await page.keyboard.press('Home');
+  assert(await page.locator('#context button').first().evaluate(el=>el===document.activeElement));
+  await page.keyboard.press('Alt+Home');await page.locator('#home').waitFor();
+  assert(await page.locator('#context').isHidden());
+
   // Home lists dated lines soonest first without their dates, skipping finished tasks.
-  await page.locator('#home-tab').click();await page.locator('#home').waitFor();
   await page.locator('#home-upcoming .home-row').nth(2).waitFor();
   const upcoming=await page.locator('#home-upcoming .home-row').evaluateAll(rows=>rows.map(r=>[r.querySelector('.home-badge').textContent,r.querySelector('.home-primary').textContent,r.querySelector('.home-secondary').textContent]));
   assert.deepEqual(upcoming.map(r=>r.slice(1)),[['Gift for Sam','Gifts'],['Music renews','Subscriptions'],['Domain ends','Subscriptions']]);

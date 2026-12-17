@@ -479,7 +479,20 @@ function showOptions(e,items){
 }
 $('#context').addEventListener('focusout',e=>{if(e.relatedTarget&&!$('#context').contains(e.relatedTarget))$('#context').hidden=true;});
 $('#sidebar').addEventListener('contextmenu',e=>{if(!e.target.closest('.tree-row'))showMenu(e);});
-$('#context').addEventListener('keydown',e=>{const buttons=[...$('#context').querySelectorAll('button')],index=buttons.indexOf(document.activeElement);if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)){e.preventDefault();const next=e.key==='Home'?0:e.key==='End'?buttons.length-1:(index+(e.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length;buttons[next].focus();}else if(e.key==='Escape'){e.preventDefault();$('#context').hidden=true;contextReturnFocus?.focus();}});
+$('#context').addEventListener('keydown',e=>{
+ const menu=e.currentTarget;
+ // Focus can remain on a menu item briefly after it closes. Leave global
+ // shortcuts such as Alt+Home for the document handler in either state.
+ if(menu.hidden||e.altKey||e.ctrlKey||e.metaKey)return;
+ if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)){
+  e.preventDefault();
+  const buttons=[...menu.querySelectorAll('button')],index=buttons.indexOf(document.activeElement);
+  const next=e.key==='Home'?0:e.key==='End'?buttons.length-1:(index+(e.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length;
+  buttons[next].focus();
+ }else if(e.key==='Escape'){
+  e.preventDefault();menu.hidden=true;contextReturnFocus?.focus();
+ }
+});
 document.addEventListener('click',e=>{if(!$('#context').contains(e.target))$('#context').hidden=true;});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#context').hidden=true;});
 editor.addEventListener('input',()=>{dirty=editor.value!==current;status(dirty?'Unsaved':'Saved');count();resize();clearTimeout(timer);timer=setTimeout(()=>flush().catch(e=>toast(e.message)),450);});
@@ -569,7 +582,7 @@ window.stillEvents.beforeClose(attempt(async()=>{
 document.addEventListener('keydown',attempt(async e=>{
  if(e.defaultPrevented||e.isComposing||document.querySelector('dialog[open]'))return;
  if(e.ctrlKey&&e.key==='Tab'){e.preventDefault();await cycleTab(e.shiftKey?-1:1);return;}
- if(e.altKey&&e.key==='Home'){e.preventDefault();if(active)await showHome();return;}
+ if(e.altKey&&e.key==='Home'){e.preventDefault();$('#context').hidden=true;if(active)await showHome();return;}
  if(e.ctrlKey&&!e.shiftKey&&e.key.toLowerCase()==='w'){e.preventDefault();if(active)await closeTab(active);return;}
  if(e.key==='F1'){e.preventDefault();$('#shortcuts').showModal();return;}
  if(e.ctrlKey&&!e.altKey){
