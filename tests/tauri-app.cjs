@@ -118,7 +118,7 @@ async function launch(env={}){
  await page.waitForFunction(()=>window.still&&document.readyState==='complete',null,{timeout:30000}).catch(()=>fail('The Still Notes page did not load.'));
  // Playwright emulates a light color scheme by default; let the page see the native window theme.
  await page.emulateMedia({colorScheme:null});
- const waitExit=async(ms=10000)=>{const code=await Promise.race([exited,new Promise(r=>setTimeout(()=>r('timeout'),ms))]);if(code==='timeout'){child.kill();throw Error('Still Notes did not close.');}await browser.close().catch(()=>{});return code;};
+ const waitExit=async(ms=10000)=>{let timer;const code=await Promise.race([exited,new Promise(r=>{timer=setTimeout(()=>r('timeout'),ms);})]);clearTimeout(timer);if(code==='timeout'){child.kill();throw Error('Still Notes did not close.');}await browser.close().catch(()=>{});return code;};
  return {
   page,browser,child,exited,waitExit,
   call:(name,...args)=>page.evaluate(([name,args])=>window.still[name](...args),[name,args]),

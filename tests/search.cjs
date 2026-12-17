@@ -13,8 +13,11 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
  try{
   const page=app.page,errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.waitForFunction(()=>document.querySelector('#note-title').value==='Long');
+  const home=await app.call('home-notes');
+  assert.equal(home.ok,true);
+  assert.deepEqual(home.value.map(n=>n.name).sort(),['Long','Palworld'],'Home reads only the open notebook');
   const options=()=>page.locator('#search-results [role=option]');
-  const search=async query=>{await page.locator('#search-input').fill(query);await page.waitForFunction(q=>document.querySelector('#search-input').value===q,query);};
+  const search=async query=>{await page.locator('#search-input').fill(query);await page.waitForFunction(q=>document.querySelector('#search-input').value===q&&document.querySelector('#search-empty').textContent!=='Searching notes…',query);};
   const open=async()=>{await page.keyboard.press('Control+k');await page.locator('#search-dialog[open]').waitFor();await page.waitForFunction(()=>document.activeElement===document.querySelector('#search-input'));};
 
   // The title-bar button and Ctrl+K open it; an empty query lists recent notes from every notebook.
@@ -34,6 +37,7 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
   assert.match(await options().nth(1).locator('.search-link').getAttribute('title'),/^Open palworld\.gg in your browser/);
   assert.equal(await options().nth(1).locator('mark').textContent(),'breeding');
   await page.keyboard.press('ArrowDown');assert.equal(await options().nth(1).getAttribute('aria-selected'),'true');
+  assert.equal(await options().nth(0).getAttribute('aria-selected'),'false');
   await page.keyboard.press('Enter');await page.locator('#search-dialog').waitFor({state:'hidden'});
   await page.waitForFunction(()=>document.querySelector('#note-title').value==='Palworld');
   assert.equal(await page.locator('#editor').evaluate(el=>el.value.slice(el.selectionStart,el.selectionEnd)),'<https://palworld.gg/breeding-calculator>');

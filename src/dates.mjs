@@ -26,7 +26,6 @@ export function dateIn(line,today=new Date()){
  const text=String(line).replace(/\bhttps?:\/\/\S+/gi,m=>' '.repeat(m.length));
  const now=startOfDay(today);let best=null;
  for(const [pattern,parts] of PATTERNS){
-  pattern.lastIndex=0;
   for(const m of text.matchAll(pattern)){
    const [y,month,d]=parts(m),day=+d;
    if(month<0)continue;
@@ -34,8 +33,10 @@ export function dateIn(line,today=new Date()){
    if(y)date=valid(+y,month,day);
    else{date=valid(now.getFullYear(),month,day);if(date&&now-date>14*DAY_MS)date=valid(now.getFullYear()+1,month,day);}
    // A date with its year beats one without; otherwise the first one wins.
-   const year=!!y;if(date&&(!best||year>best.year||(year===best.year&&m.index<best.index)))best={date,index:m.index,length:m[0].length,year};
-   break;
+   if(!date)continue;
+   const year=!!y;
+   if(!best||year>best.year||(year===best.year&&m.index<best.index))best={date,index:m.index,length:m[0].length,year};
+   if(year)break;
   }
  }
  return best;
@@ -57,7 +58,10 @@ export function relativeDay(date,today=new Date()){
 // reads "Desk lamp", "Music plan - Ends: Jan 3rd 2027" reads "Music plan - Ends".
 const EDGE=/^[\s\-–—:,·|(]+|[\s\-–—:,·|(]+$/g;
 export function withoutDate(text,found){
- const rest=(text.slice(0,found.index)+' '+text.slice(found.index+found.length)).replace(/\(\s*\)/g,'').replace(/\s{2,}/g,' ').replace(EDGE,'');
+ // Avoid orphaned connectors in Home titles such as "Order shelves by".
+ const before=text.slice(0,found.index);
+ const lead=text.slice(found.index+found.length).trim()?before:before.replace(/\s+(?:by|on|until|before|after|for)\s*$/i,'');
+ const rest=(lead+' '+text.slice(found.index+found.length)).replace(/\(\s*\)/g,'').replace(/\s{2,}/g,' ').replace(EDGE,'');
  return /[\p{L}\p{N}]/u.test(rest)?rest:text;
 }
 
@@ -68,13 +72,16 @@ export function upcoming(notes,{today=new Date(),past=7,limit=8}={}){
  for(const note of notes){
   if(typeof note.text!=='string')continue;
   note.text.split(/\r?\n/).forEach((raw,line)=>{
-   if(/^\s*[-*+]\s+\[[xX]\]/.test(raw))return;
+   if(!/\d/.test(raw)||/^\s*[-*+]\s+\[[xX]\]/.test(raw))return;
    const text=plainLine(raw)||raw.trim(),found=dateIn(text,today);if(!found)return;
    const days=Math.round((found.date-now)/DAY_MS);
    if(days<-past)return;
-   items.push({path:note.path,name:note.name,line,text,title:withoutDate(text,found),date:found.date,days,label:relativeDay(found.date,today)});
+   items.push({path:note.path,name:note.name,line,text,found,date:found.date,days});
   });
  }
  items.sort((a,b)=>a.date-b.date||a.name.localeCompare(b.name)||a.line-b.line);
- return {items:items.slice(0,limit),total:items.length};
+ const visible=items.slice(0,limit).map(({found,...item})=>({
+  ...item,title:withoutDate(item.text,found),label:relativeDay(item.date,today)
+ }));
+ return {items:visible,total:items.length};
 }

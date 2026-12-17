@@ -52,12 +52,13 @@ impl Core {
 
     fn save(&self) -> Result<()> {
         std::fs::create_dir_all(&self.data).map_err(io_error)?;
+        let bytes = serde_json::to_vec(&self.settings).map_err(|e| format!("Could not encode settings: {e}"))?;
         let temp = self.data.join(format!("settings.json.{}.tmp", uuid::Uuid::new_v4()));
         let result = std::fs::OpenOptions::new()
             .write(true)
             .create_new(true)
             .open(&temp)
-            .and_then(|mut f| std::io::Write::write_all(&mut f, Value::Object(self.settings.clone()).to_string().as_bytes()))
+            .and_then(|mut f| std::io::Write::write_all(&mut f, &bytes))
             .and_then(|_| std::fs::rename(&temp, self.settings_file()));
         let _ = std::fs::remove_file(&temp);
         result.map_err(|e| format!("Could not save settings: {e}"))
@@ -111,8 +112,21 @@ impl Core {
         self.meta()["pins"].as_array().unwrap().iter().filter_map(|p| p.as_str().map(String::from)).collect()
     }
 
-    fn order_of(&mut self, dir: &str) -> Vec<String> {
-        self.pairs("orders").into_iter().rev().find(|(p, _)| p == dir).and_then(|(_, items)| items.as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect())).unwrap_or_default()
+    fn order_ranks(&mut self, dir: &str) -> HashMap<&str, usize> {
+        let order = self.meta()["orders"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .rev()
+            .find(|pair| pair.get(0).and_then(Value::as_str) == Some(dir))
+            .and_then(|pair| pair.get(1)?.as_array());
+        let mut ranks = HashMap::new();
+        if let Some(items) = order {
+            for (rank, path) in items.iter().filter_map(Value::as_str).enumerate() {
+                ranks.entry(path).or_insert(rank);
+            }
+        }
+        ranks
     }
 
     fn migrate_meta(&mut self, old: &str, next: &str) {
@@ -186,8 +200,8 @@ impl Core {
                 result.push((json!({"name": stem, "path": rel, "type": "note"}), stem, false));
             }
         }
-        let order = self.order_of(dir);
-        let rank = |p: &str| order.iter().position(|o| o == p).unwrap_or(usize::MAX);
+        let order = self.order_ranks(dir);
+        let rank = |p: &str| order.get(p).copied().unwrap_or(usize::MAX);
         result.sort_by(|a, b| {
             rank(a.0["path"].as_str().unwrap())
                 .cmp(&rank(b.0["path"].as_str().unwrap()))
@@ -335,11 +349,8 @@ fn natural_cmp(a: &str, b: &str) -> std::cmp::Ordering {
 }
 
 fn normalize_appearance(value: Option<&Value>) -> Value {
-    let value = value.cloned().unwrap_or(Value::Null);
-    let mode = match value["mode"].as_str() {
-        Some(m @ ("system" | "light" | "dark")) => m,
-        _ => "dark",
-    };
+    let value = value.unwrap_or(&Value::Null);
+    let mode = value["mode"].as_str().filter(|m| matches!(*m, "system" | "light" | "dark")).unwrap_or("dark");
     let seed = match value["seed"].as_str() {
         Some(s) if s == "accent" || (s.len() == 7 && s.starts_with('#') && s[1..].bytes().all(|b| b.is_ascii_hexdigit())) => s.to_lowercase(),
         _ => DEFAULT_SEED.into(),
@@ -518,7 +529,7 @@ impl Host for AppHost {
     }
 }
 
-fn arg<'a>(args: &'a [Value], index: usize) -> &'a Value {
+fn arg(args: &[Value], index: usize) -> &Value {
     args.get(index).unwrap_or(&Value::Null)
 }
 
@@ -560,7 +571,9 @@ fn dispatch(shared: &Arc<Shared>, name: &str, args: &[Value]) -> Result<Value> {
             return Ok(Value::Null);
         }
         "external" => {
-            if let Some(url) = arg(args, 0).as_str().filter(|u| u.len() > 8 && (u[..7].eq_ignore_ascii_case("http://") || u[..8].eq_ignore_ascii_case("https://"))) {
+            if let Some(url) = arg(args, 0).as_str().filter(|u| {
+                u.len() > 8 && u.split_once("://").is_some_and(|(scheme, _)| scheme.eq_ignore_ascii_case("http") || scheme.eq_ignore_ascii_case("https"))
+            }) {
                 open::that_detached(url).map_err(|e| e.to_string())?;
             }
             return Ok(Value::Null);
@@ -577,12 +590,20 @@ fn dispatch(shared: &Arc<Shared>, name: &str, args: &[Value]) -> Result<Value> {
             shared.finish_close();
             return Ok(Value::Null);
         }
+        "home-notes" => {
+            // Home uses only the open notebook, with its own reading budget.
+            let root = shared.core.lock().unwrap().root_path();
+            if root.as_os_str().is_empty() {
+                return Ok(json!([]));
+            }
+            return Ok(Value::Array(search::collect(&root, &mut search::Budget::default())));
+        }
         "search-index" => {
             // Read the list under the lock, then the files without it.
             let notebooks: Vec<(String, bool, Value)> = {
                 let core = shared.core.lock().unwrap();
                 let root = core.root.to_lowercase();
-                let workspaces = core.settings.get("workspaces").cloned().unwrap_or(Value::Null);
+                let workspaces = core.settings.get("workspaces").unwrap_or(&Value::Null);
                 let mut folders = core.repositories();
                 if !root.is_empty() && !folders.iter().any(|f| f.to_lowercase() == root) {
                     folders.push(core.root.clone());
@@ -605,9 +626,12 @@ fn dispatch(shared: &Arc<Shared>, name: &str, args: &[Value]) -> Result<Value> {
                 let path = Path::new(&folder);
                 let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| folder.clone());
                 let notes = search::collect(path, &mut budget);
-                result.push(json!({"root": folder, "name": name, "current": current, "available": path.is_dir(), "icons": icons, "notes": notes}));
+                let mut book = json!({"root": folder, "name": name, "current": current, "available": path.is_dir()});
+                book["icons"] = icons;
+                book["notes"] = Value::Array(notes);
+                result.push(book);
             }
-            return Ok(json!(result));
+            return Ok(Value::Array(result));
         }
         "choose" => {
             let mut dialog = shared.app.dialog().file().set_title("Open a notes folder");
@@ -679,7 +703,7 @@ fn dispatch(shared: &Arc<Shared>, name: &str, args: &[Value]) -> Result<Value> {
             core.revisions.insert(rel.clone(), hash(&content));
             core.settings.insert("last".into(), json!(rel));
             core.save()?;
-            Ok(json!(content))
+            Ok(Value::String(content))
         }
         "write" => {
             let rel = arg_str(args, 0)?;
@@ -909,12 +933,6 @@ fn dispatch(shared: &Arc<Shared>, name: &str, args: &[Value]) -> Result<Value> {
             core.save()?;
             Ok(json!(true))
         }
-        "reveal" => {
-            if !core.root.is_empty() {
-                open::that_detached(&core.root).map_err(|e| e.to_string())?;
-            }
-            Ok(Value::Null)
-        }
         _ => Err("Invalid request.".into()),
     }
 }
@@ -932,7 +950,7 @@ async fn call(window: WebviewWindow, shared: tauri::State<'_, Arc<Shared>>, name
         tauri::async_runtime::spawn_blocking(move || dispatch(&shared, &name, &args)).await.unwrap_or_else(|_| Err("Still Notes could not finish this request.".into()))
     };
     Ok(match result {
-        Ok(value) => json!({"ok": true, "value": value}),
+        Ok(value) => Value::Object(Map::from_iter([("ok".into(), Value::Bool(true)), ("value".into(), value)])),
         Err(error) => json!({"ok": false, "error": error}),
     })
 }

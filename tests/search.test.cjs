@@ -34,6 +34,20 @@ test('titles rank above text, and every word must match',async()=>{
  assert.ok(search(books,'ideas').some(r=>r.name==='Café Arcade'));
 });
 
+test('repeated body hits never outrank a title, even with a large snippet limit',async()=>{
+ const {search}=await load();
+ const index=[{name:'Notes',notes:[
+  {path:'Lake.md',name:'Lake',text:''},
+  {path:'Log.md',name:'Log',text:'\r\nLake\r\n'.repeat(100)},
+ ]}];
+ for(const linesPerNote of [3,0,100]){
+  const results=search(index,'lake',{linesPerNote});
+  assert.deepEqual(results.map(r=>r.name),['Lake','Log']);
+  assert.equal(results[1].lines.length,linesPerNote);
+  if(linesPerNote)assert.equal(results[1].lines.at(-1).line,2*linesPerNote-1);
+ }
+});
+
 test('lines match by label or address and carry their links',async()=>{
  const {search}=await load();
  const [calculator]=search(books,'breeding calculator');

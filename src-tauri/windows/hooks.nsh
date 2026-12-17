@@ -120,7 +120,50 @@ Function StillForgetElectronLocation
   Pop $0
 FunctionEnd
 
+; Tauri's /UPDATE only migrates links targeting a binary in $INSTDIR. A
+; previous install can instead be under a Windows package's LocalCache.
+; Edit the existing link in place to keep its arguments and AppUserModelID.
+; Use a macro because Tauri defines MAINBINARYNAME after including this file.
+!macro StillRepairShortcut link
+  ${If} ${FileExists} "${link}"
+    !insertmacro ComHlpr_CreateInProcInstance ${CLSID_ShellLink} ${IID_IShellLink} r0 ""
+    ${If} $0 P<> 0
+      ${IUnknown::QueryInterface} $0 '("${IID_IPersistFile}", .r1)'
+      ${If} $1 P<> 0
+        ${IPersistFile::Load} $1 '("${link}", ${STGM_READWRITE}).r3'
+        ${If} $3 = 0
+          ${IShellLink::GetPath} $0 '(.r2, ${NSIS_MAX_STRLEN}, 0, ${SLGP_RAWPATH}).r3'
+          ${GetFileName} "$2" $4
+          ${If} $3 = 0
+          ${AndIf} $4 == "${MAINBINARYNAME}.exe"
+          ${AndIf} $2 != "$INSTDIR\${MAINBINARYNAME}.exe"
+            ${IShellLink::GetIconLocation} $0 '(.r4, ${NSIS_MAX_STRLEN}, .r5)'
+            ${IShellLink::SetPath} $0 '(w "$INSTDIR\${MAINBINARYNAME}.exe").r3'
+            ${If} $3 = 0
+              ${IShellLink::SetWorkingDirectory} $0 '(w "$INSTDIR")'
+              ${If} $4 == $2
+                ${IShellLink::SetIconLocation} $0 '(w "$INSTDIR\${MAINBINARYNAME}.exe", $5)'
+              ${EndIf}
+              ${IPersistFile::Save} $1 '("${link}", 1).r3'
+              ${If} $3 != 0
+                DetailPrint "Could not save the updated shortcut ${link}"
+              ${EndIf}
+            ${EndIf}
+          ${EndIf}
+        ${EndIf}
+        ${IUnknown::Release} $1 ""
+      ${EndIf}
+      ${IUnknown::Release} $0 ""
+    ${EndIf}
+  ${EndIf}
+!macroend
+
 !macro NSIS_HOOK_POSTINSTALL
+  ${If} $UpdateMode = 1
+  ${AndIf} $NoShortcutMode != 1
+    !insertmacro StillRepairShortcut "$SMPROGRAMS\${PRODUCTNAME}.lnk"
+    !insertmacro StillRepairShortcut "$DESKTOP\${PRODUCTNAME}.lnk"
+  ${EndIf}
   ; Don't add shortcuts the user had removed from the Electron install.
   ${If} $StillElectronRemoved = 1
     ${If} $StillHadDesktop = 0

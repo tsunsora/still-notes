@@ -6,13 +6,17 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
  await fs.writeFile(path.join(root,'Test.md'),'Folder behavior');
  await fs.writeFile(path.join(root,'Folder','Child.md'),'child');await fs.writeFile(path.join(root,'Folder','Nested','Deep.md'),'deep');
  const key=crypto.createHash('sha256').update((await fs.realpath(root)).toLowerCase()).digest('hex');
- await fs.writeFile(path.join(data,'settings.json'),JSON.stringify({root,last:'Test.md',browseOpen:true,workspaces:{[key]:{icons:[['Folder','heart'],['Test.md','star']],orders:[]}}}));
+ await fs.writeFile(path.join(data,'settings.json'),JSON.stringify({root,last:'Test.md',browseOpen:true,workspaces:{[key]:{icons:[['Folder','heart'],['Test.md','star']],orders:[['',['Test.md','Folder','Test.md']]]}}}));
  const app=await launch({STILL_TEST_DATA:data});
  try{
   const page=app.page,errors=[];page.on('pageerror',error=>errors.push(error.message));
   await page.waitForFunction(()=>document.querySelector('#note-title').value==='Test');
   await page.emulateMedia({reducedMotion:'no-preference'});
   const row=page.locator('.tree-row[data-path="Folder"]'),button=row.locator('.tree-open'),group=row.locator('xpath=following-sibling::*[1]');
+  const topLevel=page.locator('#tree > .tree-row');
+  assert.deepEqual(await topLevel.evaluateAll(rows=>rows.map(row=>row.dataset.path)),['Test.md','Folder','Empty.md'],'First custom rank wins, unranked items follow');
+  const chevron=row.locator('.folder-chevron');
+  const closedDirection=await chevron.evaluate(el=>getComputedStyle(el).transform);
   const opacity=selector=>row.locator(selector).evaluate(el=>getComputedStyle(el).opacity);
   assert.equal(await row.locator('.folder-glyph').count(),1,'Legacy custom folder icons must use the stateful glyph');
   assert.equal(await row.evaluate(el=>el.classList.contains('custom-icon')),false);
@@ -28,6 +32,7 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
   // Waits for the disclosure animation to finish instead of guessing its duration under load.
   const settled=async()=>{let last=-1;for(let i=0;i<60;i++){const h=(await group.boundingBox()).height;if(h===last)return h;last=h;await page.waitForTimeout(80);}throw Error('The folder animation did not settle.');};
   await button.click();assert.equal(await button.getAttribute('aria-expanded'),'true');
+  assert.notEqual(await chevron.evaluate(el=>getComputedStyle(el).transform),closedDirection);
   const full=await settled();assert(full>50);assert.equal(await opacity('.folder-open-icon'),'1');assert.equal(await opacity('.folder-closed-icon'),'0');
   if(process.env.STILL_SCREENSHOTS)await page.screenshot({path:path.join(process.env.STILL_SCREENSHOTS,'still-folders-open.png')});
   await button.click();await page.waitForTimeout(65);const middle=(await group.boundingBox()).height;assert(middle>0&&middle<full,'Closing should animate instead of snapping');

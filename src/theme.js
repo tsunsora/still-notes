@@ -80,7 +80,7 @@ function write(vars,dark){
  const root=document.documentElement;
  root.style.transition=animate?fade:'none';
  for(const [name,value] of Object.entries(vars))root.style.setProperty(name,value);
- root.dataset.theme=dark?'dark':'light';root.style.colorScheme=dark?'dark':'light';
+ root.dataset.palette=appearance.style;root.dataset.theme=dark?'dark':'light';root.style.colorScheme=dark?'dark':'light';
 }
 
 export function applyTheme(next=appearance,accentColor=accent){

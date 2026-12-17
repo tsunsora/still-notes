@@ -1,22 +1,22 @@
-# Still Notes 2.1.0
+# Still Notes 2.2.0
 
-## What's new
+## What’s new
 
-- **New layout.** Home and your open notes now sit as tabs across the title bar, next to Search, the notebook switcher, and Settings. The notes list is tucked away until you need it: click the button next to the logo or press `Ctrl+\`.
-- **Home.** A starting page with:
-  - **Coming up**: lines in your notes that mention a date, such as "Dec 5th", "October 17th 2027", or "Aug 23, 2031", sorted by date with labels like *Today*, *Tomorrow*, or *In 3 days*. Finished tasks are left out.
-  - **Pinned**: notes you pin with **Pin to Home** from a note's or tab's menu.
-  - **Recent**: the notes you changed last.
-  - **Quick capture**: type a line and press `Enter` to add it to a note called Inbox (created the first time you use it) or to a pinned note.
-- **Tabs.** Each tab remembers where you were in its note. `Ctrl+Tab` / `Ctrl+Shift+Tab` switch tabs, `Ctrl+W` or middle-click closes one, and `Alt+Home` goes Home.
-- **Picks up where you left off.** Your tabs, and whether you were on Home or a note, come back when you reopen a notebook. They follow notes you rename or move.
+- **Home** shows previews and edit times for your six most recent notes. Pin a note from the list or the editor, and browse your folders directly from Home.
+- **Quick capture** keeps a separate draft for each notebook while the app is open. After adding a line, click the note name to jump to it.
+- **Tabs and editing** are easier to use in narrow windows. The down arrow lists every open tab. You can format multiple selected lines at once, undo the edit with `Ctrl+Z`, and press `F1` to see keyboard shortcuts.
 
-After updating, Still Notes opens on Home, with the note you last had open waiting in a tab.
+## Fixes
+
+- Windows updates now repair existing Start menu and desktop shortcuts that point to an older copy of Still Notes. Shortcuts you removed stay removed.
+- If a tab switch or reload fails, you can still save the text you were editing. If the last note is too large to open, Still Notes opens Home so you can choose another note.
+- Search ranks an exact title above repeated matches in the body. Coming up can find a valid date after an invalid one on the same line.
+- Home reads only the current notebook. Search still covers all your saved notebooks.
 
 ## Install or upgrade
 
-Version 1.6.7 and later update to this release automatically when you close Still Notes. Your notes, saved folders, preferences (`%APPDATA%\Still`), and shortcuts are kept. Earlier versions should download **Still-Notes-Setup-2.1.0.exe** below and run it once.
+Open **Settings** and choose **Check for updates**. Once the download finishes, choose **Restart to update** or close Still Notes to install the update. Your notes and preferences stay in place.
 
-The installer does not have a Windows Authenticode certificate, so Windows may show an unknown-publisher warning. Automatic updates use a separate application-specific signing key and do not require that certificate.
+For a new installation or a manual upgrade, download and run **Still-Notes-Setup-2.2.0.exe**. Windows may show an unknown-publisher warning because the installer does not have an Authenticode certificate. Still Notes verifies automatic updates with its own signing key.
 
-Only open the installer manually. The accompanying `latest.yml` and `.exe.sig` files support automatic updates. **SHA256SUMS.txt** contains the installer checksum for manual download verification.
+The updater uses `latest.yml` and the `.exe.sig` file. You can use `SHA256SUMS.txt` to check a manual download.

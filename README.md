@@ -38,7 +38,7 @@
 2. Run it, choose where to install, and launch **Still Notes**.
 3. Start writing in the **Documents/Still Notes** notebook it creates, or open an existing folder from the notebook button at the top right.
 
-The installer adds Start menu and desktop shortcuts. Notes are kept apart from the app, so uninstalling leaves your notes and settings in place. Windows may show an unknown-publisher warning because the installer is not Windows code-signed; automatic updates are verified with a separate release-signing key.
+The installer adds Start menu and desktop shortcuts. Automatic updates repair existing Still Notes shortcuts that point to an old copy and leave deleted shortcuts alone. Notes are kept apart from the app, so uninstalling leaves your notes and settings in place. Windows may show an unknown-publisher warning because the installer is not Windows code-signed; automatic updates are verified with a separate release-signing key.
 
 Prefer a portable copy? Follow the [development steps](#development), run `npm run build`, and copy `src-tauri/target/release/Still Notes.exe` anywhere. It is a single file and uses the WebView2 runtime that ships with Windows 11.
 
@@ -49,21 +49,22 @@ Prefer a portable copy? Follow the [development steps](#development), run `npm r
 
 ### Home
 
-Home is the first tab. It shows:
+Choose **New note** to create a Markdown file. **Browse notes** opens the folder list. In an empty notebook, **Open folder** lets you switch to an existing collection.
 
-- **Coming up:** lines in your notes with a date, soonest first, from a week ago onward. Dates can be written like `Dec 5th`, `October 17th 2027`, `Aug 23, 2031`, `5 March`, `2027-01-03`, or `1/3/2027`. A date without a year means its next occurrence. Finished tasks (`- [x]`) are left out. Click a line to open its note at that line.
-- **Pinned:** notes you pin with **Pin to Home** from a note's or tab's menu.
-- **Recent:** the notes you changed last.
-- **Quick note:** type a line and press `Enter` to add it as a list item to **Inbox** (created on first use) or to a pinned note.
+- **Quick capture** adds one line to **Inbox** or a pinned note. Choose the destination, type your thought, then press `Enter`. Click the note name in the confirmation to open it. Still Notes keeps unsubmitted drafts separate for each notebook while the app is open.
+- **Recent** shows the six most recently changed notes, with a short preview and time of last edit.
+- **Pinned** keeps frequently used notes close at hand. Click the pin beside a recent note or at the top of an open note to pin or unpin it. The same action is available in the note and tab menus.
+- **Coming up** lists dated lines from a week ago onward, soonest first. Try `Dec 5th`, `October 17th 2027`, `Aug 23, 2031`, `5 March`, `2027-01-03`, or `1/3/2027`. A date without a year means its next occurrence unless it just passed. Finished tasks (`- [x]`) are left out. Click an entry to jump to that line in its note.
 
 ### Write and organize
 
 | | |
 | --- | --- |
-| **Tabs** | Notes open in tabs beside Home. Click a tab to switch, middle-click or **×** to close; edits save first. Up to 12 tabs stay open. |
-| **Create** | Show the notes list with the button left of Home (or `Ctrl+\`), then right-click it, a folder, or a note to create there. `Ctrl+N` and `Ctrl+Shift+N` use the selected folder; click **Notes** above the tree to return to the top level. Names starting with a dot are rejected, since those would be hidden. |
+| **Tabs** | Notes open in tabs beside Home. Click a tab to switch, middle-click or **×** to close; edits save first. Up to 12 tabs stay open. When they no longer fit, the down arrow lists every tab. With a tab focused, use the arrow keys to switch tabs or press Home or End to jump to the first or last tab. |
+| **Create** | Choose **New note** on Home or **+** beside your open tabs. The notes list also has buttons to create a note or folder. `Ctrl+N` and `Ctrl+Shift+N` use the selected folder; click **Notes** above the tree to return to the top level. Names starting with a dot are rejected, since those would be hidden. |
 | **Rename or move** | Edit a note's title, or use its three-dot menu. Deleting sends a note or folder to the Recycle Bin. |
 | **Search** | Press `Ctrl+K` (or `Ctrl+P`, `Ctrl+Shift+F`), or click **Search** in the title bar. Type any words, in any order: notes match by title, folder, notebook, text, and link addresses, across every saved notebook. Matching lines are listed under each note; `Enter` opens the note at that line, and `Shift+Enter` or the arrow button opens the line's link in your browser. With nothing typed, it lists recently changed notes. |
+| **Write** | Select text and click a formatting button. Lists apply to every selected line. Use `Ctrl+Z` to undo. The footer shows the word count and save status. |
 | **Read** | Switch from **Write** to **Read** to preview. External links open in your browser; relative links such as `./Note.md` and `../Note.md` open notes in the notebook. HTTPS images load when you're online. |
 | **Reorganize** | Drag onto the middle of a folder to move inside it, between rows to reorder, or onto **Notes** to move to the top level. |
 | **Import** | Drag Markdown files from Explorer onto a folder to import copies. The originals stay where they are. |
@@ -74,6 +75,8 @@ Home is the first tab. It shows:
 
 | Shortcut | Action |
 | --- | --- |
+| `F1` | Show keyboard shortcuts |
+| `Esc` | Leave the editor or dismiss a dialog |
 | `Ctrl+K` | Search notes and links |
 | `Ctrl+N` | New note |
 | `Ctrl+Shift+N` | New folder |
@@ -147,6 +150,7 @@ npm start
 | `npm test` | Unit tests: Rust (updater, session state and tabs, note storage, paths, search) plus relative links, search matching, and dates in notes |
 | `npm run test:integration` | All UI and integration checks; first run `npm run build:frontend` and `cargo build --features test-hooks --manifest-path src-tauri/Cargo.toml` |
 | `npm run build` | The app and its installer under `src-tauri/target/release` |
+| `./tests/installer-update.ps1` | After the Windows build, check the installer’s shortcut repair using temporary Start menu and desktop links |
 | `npm run prepare-release` | Copies the installer to `release/` and writes `latest.yml` |
 
 <details>
@@ -166,6 +170,7 @@ Run these on Windows after building with test hooks as above. They drive the app
 | `node tests/update-close.cjs` | Save handshakes before close and restart against a local signed feed, and rejection of wrong-key or wrong-checksum releases |
 | `node tests/unsigned-updates.cjs` | Automatic and manual update checks and their timing |
 | `node tests/search.cjs` | Search: shortcuts, recent notes, matching across notebooks, hidden folders, unsaved edits, opening at the matching line |
+| `node tests/workflows.cjs` | First note, capture drafts, pinning, undo, keyboard navigation and narrow windows |
 | `node tests/home.cjs` | Home and tabs: dated lines, pins, quick capture, tab shortcuts, tabs following renames and removals, restoring tabs after a restart |
 | `node tests/appearance.cjs` | Material color roles, theme modes, palette styles, pure black, color swatches, the Settings dialog, and persistence |
 | `node tests/github-feed.cjs` | Optional live feed and signature check; needs `STILL_EXE` set to a test-hooks build |

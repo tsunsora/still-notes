@@ -3,12 +3,19 @@
 // so those references are rewritten, and the import map's CSP hash is updated.
 const fs=require('node:fs/promises'),path=require('node:path'),crypto=require('node:crypto');
 const root=path.join(__dirname,'..'),dist=path.join(root,'dist');
-const vendor=['marked/lib','dompurify/dist','@material/material-color-utilities'];
-const skip=new Set(['update-public-key.pem']);
+// Keep the browser entry points and licenses. Copying the full packages also
+// shipped alternate module formats and DOMPurify's coverage-instrumented build.
+const vendor=[
+ 'marked/lib/marked.esm.js','marked/LICENSE',
+ 'dompurify/dist/purify.min.js','dompurify/LICENSE','dompurify/LICENSE-MPL',
+ '@material/material-color-utilities',
+];
+// The webview uses icon.svg. Rust embeds the icon catalog and updater key.
+const skip=new Set(['update-public-key.pem','icon-catalog.json','icon.png','icon.ico']);
 (async()=>{
  await fs.rm(dist,{recursive:true,force:true});
  await fs.cp(path.join(root,'src'),path.join(dist,'src'),{recursive:true,filter:source=>!skip.has(path.basename(source))});
- for(const dir of vendor)await fs.cp(path.join(root,'node_modules',dir),path.join(dist,'vendor',dir),{recursive:true,filter:source=>!/\.(ts|map|md)$/.test(source)});
+ for(const entry of vendor)await fs.cp(path.join(root,'node_modules',entry),path.join(dist,'vendor',entry),{recursive:true,filter:source=>!/\.(ts|map|md)$/.test(source)});
  for(const name of await fs.readdir(path.join(dist,'src'))){
   if(!/\.(html|js|mjs)$/.test(name))continue;
   const file=path.join(dist,'src',name);

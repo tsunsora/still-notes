@@ -15,7 +15,9 @@ export function linksIn(line){return [...new Set(String(line).match(URL_PATTERN)
 
 // A line as it reads, roughly: Markdown links show their label, markers go.
 export function plainLine(line){
- return String(line)
+ const text=String(line);
+ if(!/[\[<#>\-*+_|]/.test(text)&&!/^\s*\d+[.)]/.test(text))return text.trim().replace(/\s+/g,' ');
+ return text
   .replace(/!?\[([^\]]*)\]\((?:<([^>]*)>|([^)\s]*))[^)]*\)/g,(_,label,a,b)=>label.trim()||a||b)
   .replace(/<(https?:\/\/[^>]+)>/gi,'$1')
   .replace(/^\s{0,3}(?:#{1,6}\s+|>\s?|[-*+]\s+\[[ xX]\]\s+|[-*+]\s+|\d+[.)]\s+)/,'')
@@ -48,7 +50,7 @@ function folderOf(path){const i=path.lastIndexOf('\\');return i<0?'':path.slice(
 // notebooks: [{root,name,current,icons,notes:[{path,name,text,modified}]}]
 // Returns [{root,notebook,path,name,folder,icon,current,modified,lines:[{line,text,links}]}].
 export function search(notebooks,query,{limit=40,linesPerNote=3,recent=8}={}){
- const tokens=tokenize(query);
+ const tokens=tokenize(query),phrase=tokens.join(' ');
  const items=[];
  for(const book of notebooks||[])for(const note of book.notes||[]){
   items.push({root:book.root,notebook:book.name,current:!!book.current,path:note.path,name:note.name,folder:folderOf(note.path),icon:book.icons?.[note.path]||null,modified:note.modified||0,text:note.text});
@@ -59,28 +61,34 @@ export function search(notebooks,query,{limit=40,linesPerNote=3,recent=8}={}){
  const results=[];
  for(const {text,...item} of items){
   const name=normalize(item.name),place=normalize(item.notebook+' '+item.folder.replaceAll('\\',' '));
+  const location=name+' '+place;
   let score=0;
-  if(name===tokens.join(' '))score=100;
-  else if(name.startsWith(tokens.join(' ')))score=80;
+  if(name===phrase)score=100;
+  else if(name.startsWith(phrase))score=80;
   else if(all(name,tokens))score=60;
-  else if(all(name+' '+place,tokens))score=30;
+  else if(all(location,tokens))score=30;
   // Words found in the title or location needn't repeat in a line: "cafe crane"
   // finds the line about a crane in the note "Café Arcade".
-  const rest=tokens.filter(t=>!(name+' '+place).includes(t)),needed=rest.length?rest:tokens;
+  const rest=tokens.filter(t=>!location.includes(t)),needed=rest.length?rest:tokens;
   const lines=[];
   if(typeof text==='string'&&text){
-   const source=text.split(/\r?\n/);
-   for(let i=0;i<source.length;i++){
-    const raw=source[i];if(!raw.trim())continue;
-    const plain=plainLine(raw)||raw.trim(),links=linksIn(raw);
+   let start=0;
+   for(let i=0;start<text.length;i++){
+    const end=text.indexOf('\n',start);
+    const raw=text.slice(start,end<0?text.length:end).trimEnd();
+    start=end<0?text.length:end+1;
+    if(!raw)continue;
+    const plain=plainLine(raw)||raw.trim(),links=raw.includes('://')?linksIn(raw):[];
     // Match what the line shows and where its links go.
-    if(!all(normalize(plain+' '+links.join(' ')),needed))continue;
+    if(!all(normalize(links.length?plain+' '+links.join(' '):plain),needed))continue;
+    score=Math.max(score,rest.length<tokens.length?25:20);
     if(lines.length<linesPerNote)lines.push({line:i,text:excerpt(plain,tokens),links});
-    score=Math.max(score,rest.length<tokens.length?25:20)+(lines.length<=linesPerNote?1:0);
+    if(lines.length>=linesPerNote)break;
    }
   }
   if(!score)continue;
-  results.push({...item,lines,score});
+  // Repetition can break ties within a tier, never overtake a stronger match.
+  results.push({...item,lines,score:score+Math.min(3,lines.length)});
  }
  results.sort((a,b)=>b.score-a.score||(b.current-a.current)||b.modified-a.modified||a.name.localeCompare(b.name));
  return results.slice(0,limit).map(({score,...r})=>r);

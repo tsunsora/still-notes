@@ -410,8 +410,8 @@ impl Updates {
             }
             hasher.update(&chunk);
             file.write_all(&chunk).await.map_err(|_| UpdateError::Network)?;
-            if total > 0 {
-                let percent = ((received * 100) / total).min(100) as u32;
+            if let Some(progress) = (received * 100).checked_div(total) {
+                let percent = progress.min(100) as u32;
                 if percent != self.snapshot().percent {
                     self.publish(|s| {
                         if s.status == "downloading" {

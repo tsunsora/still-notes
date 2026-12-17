@@ -1,7 +1,145 @@
-<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-ZF6xb+0dGdes17Tlq4cnUN3J006+yAE8cP6XhT6TPOA='; style-src 'self'; img-src 'self' data: https:; connect-src ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'; form-action 'none'"><title>Still Notes</title><link rel="icon" href="icon.svg"><link rel="stylesheet" href="style.css"><script type="importmap">{"imports":{"../node_modules/@material/material-color-utilities/dynamiccolor/dynamic_color":"../node_modules/@material/material-color-utilities/dynamiccolor/dynamic_color.js","../node_modules/@material/material-color-utilities/dynamiccolor/dynamic_scheme":"../node_modules/@material/material-color-utilities/dynamiccolor/dynamic_scheme.js"}}</script></head><body>
-<div id="titlebar" aria-label="Application title bar" data-tauri-drag-region><img class="brand-mark" src="icon.svg" alt="" data-tauri-drag-region><button id="browse-toggle" class="icon" type="button" title="Show notes list (Ctrl+\)" aria-label="Show notes list" aria-pressed="false" aria-controls="sidebar" data-icon="panel"></button><div id="tabs" role="tablist" aria-label="Open notes" data-tauri-drag-region><button id="home-tab" class="tab" type="button" role="tab" aria-selected="true" title="Home (Alt+Home)"><span data-icon="home"></span><span class="tab-label">Home</span></button></div><div class="top-actions"><button id="search-open" class="search-trigger" type="button" title="Search notes (Ctrl+K)" aria-keyshortcuts="Control+K"><span data-icon="search"></span><span class="search-trigger-label">Search</span><kbd>Ctrl K</kbd></button><button id="open-folder" type="button" title="Switch notebook"><span data-icon="folder"></span><span id="workspace-name">Open folder</span><span data-icon="chevrons"></span></button><button class="icon" id="settings" type="button" title="Settings" aria-label="Settings" data-icon="settings"></button></div><div class="window-buttons" role="group" aria-label="Window controls"><button id="minimize" type="button" aria-label="Minimize" title="Minimize"><svg class="caption-icon" viewBox="0 0 12 12" aria-hidden="true"><path d="M1 6.5h10"/></svg></button><button id="maximize" type="button" aria-label="Maximize" title="Maximize"><svg class="caption-icon" viewBox="0 0 12 12" aria-hidden="true"><rect x="1.5" y="1.5" width="9" height="9"/></svg></button><button id="close" type="button" aria-label="Close" title="Close"><svg class="caption-icon" viewBox="0 0 12 12" aria-hidden="true"><path d="m1.5 1.5 9 9m0-9-9 9"/></svg></button></div></div>
-<div id="app" class="sidebar-hidden"><aside id="sidebar" aria-label="Notes list"><div class="section-label"><button id="folder-label" title="Create at the top level">Notes</button><button class="icon" id="new-in-list" title="New note (Ctrl+N)" aria-label="New note" data-icon="compose"></button><button class="icon" id="refresh" title="Refresh notes" aria-label="Refresh notes" data-icon="refresh"></button></div><nav id="tree" aria-label="Notes and folders"></nav></aside><div id="sidebar-resize" role="separator" aria-label="Resize notes list" aria-orientation="vertical" aria-valuemin="220" aria-valuemax="480" aria-valuenow="280" tabindex="0" title="Drag to resize; double-click to reset"></div>
-<main><section id="home" aria-labelledby="home-title" hidden><div class="home-page"><div class="home-head"><p id="home-date"></p><h1 id="home-title">Home</h1></div><form id="capture" autocomplete="off"><span data-icon="compose"></span><input id="capture-input" aria-label="Quick note" placeholder="Jot something down" spellcheck="true"><label class="capture-target"><span class="visually-hidden">Add to</span><select id="capture-target" aria-label="Add to note"></select></label><button id="capture-add" type="submit">Add</button></form><p id="capture-status" role="status"></p><div class="home-grid"><section class="home-card" aria-labelledby="upcoming-title"><h2 id="upcoming-title"><span data-icon="calendar"></span>Coming up</h2><ol id="home-upcoming" class="home-list"></ol><p id="upcoming-empty" class="home-empty" hidden>Dates in your notes show up here, like “Netflix renews Dec 12”.</p></section><section class="home-card" aria-labelledby="pinned-title"><h2 id="pinned-title"><span data-icon="pin"></span>Pinned</h2><ol id="home-pinned" class="home-list"></ol><p id="pinned-empty" class="home-empty" hidden>Pin notes you check often from their ⋯ menu.</p></section><section class="home-card" aria-labelledby="recent-title"><h2 id="recent-title"><span data-icon="history"></span>Recent</h2><ol id="home-recent" class="home-list"></ol><p id="recent-empty" class="home-empty" hidden>Notes you change show up here.</p></section></div></div></section><header id="note-header" hidden><div id="breadcrumb"></div><div id="note-controls" hidden><div class="view-toggle" role="group" aria-label="Note view"><button id="edit-mode" class="selected" aria-pressed="true">Write</button><button id="preview-mode" aria-pressed="false">Read</button></div><span id="save-state" role="status">Saved</span><button id="note-menu" class="icon" title="Note options" aria-label="Note options" data-icon="more"></button></div></header>
-<div id="welcome"><img class="welcome-mark" src="icon.svg" alt=""><button id="welcome-new" class="primary">New note</button><button id="welcome-open" class="welcome-secondary">Open folder</button></div>
-<section id="document" hidden><div id="writing-area"><div class="page"><input id="note-title" aria-label="Note title" spellcheck="false" placeholder="Untitled"><div id="format-bar" role="toolbar" aria-label="Markdown formatting"><button data-format="heading" title="Heading" data-icon="heading"></button><button data-format="bold" title="Bold (Ctrl+B)" data-icon="bold"></button><button data-format="italic" title="Italic (Ctrl+I)" data-icon="italic"></button><span class="separator"></span><button data-format="list" title="Bullet list" data-icon="list"></button><button data-format="task" title="Task list" data-icon="check"></button><button data-format="link" title="Link" data-icon="link"></button><button data-format="code" title="Code" data-icon="code"></button></div><textarea id="editor" aria-label="Markdown content" placeholder="Start writing…" spellcheck="true"></textarea><article id="preview" hidden></article></div></div><footer><span id="word-count">0 words</span></footer></section>
-</main></div><dialog id="repositories-dialog" aria-labelledby="repositories-title"><div class="icon-heading"><h2 id="repositories-title">Notes folders</h2><button id="repositories-close" class="icon" aria-label="Close notes folders" data-icon="x"></button></div><div id="repositories-list"></div><p id="repositories-error" role="alert" hidden></p><button id="repository-add" class="primary">Open another folder</button></dialog><dialog id="search-dialog" aria-label="Search notes"><div id="search-field"><span data-icon="search"></span><input id="search-input" type="text" role="combobox" aria-expanded="true" aria-controls="search-results" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="Search notes and links" aria-label="Search notes and links"><button id="search-close" class="icon" type="button" aria-label="Close search" data-icon="x"></button></div><p id="search-heading" class="search-heading"></p><div id="search-results" role="listbox" aria-label="Results"></div><p id="search-empty" hidden></p><p id="search-hint"><kbd>↑</kbd><kbd>↓</kbd> move · <kbd>Enter</kbd> open · <kbd>Shift</kbd>+<kbd>Enter</kbd> open link · <kbd>Esc</kbd> close</p></dialog><div id="toast" role="alert" hidden></div><div id="context" role="menu" hidden></div><dialog id="modal"><form id="modal-form"><h2 id="modal-title"></h2><p id="modal-description"></p><div id="modal-field"><span id="modal-prefix"></span><input id="modal-input" autocomplete="off" aria-label="Name"></div><select id="modal-select" aria-label="Destination folder" hidden></select><p id="modal-error" role="alert" hidden></p><div class="modal-buttons"><button type="button" id="modal-cancel">Cancel</button><button type="submit" id="modal-submit" class="primary">Create</button></div></form></dialog><dialog id="settings-dialog" aria-labelledby="settings-title"><div class="icon-heading"><h2 id="settings-title">Settings</h2><button class="icon" id="settings-close" aria-label="Close settings" data-icon="x"></button></div><section class="settings-section" aria-labelledby="appearance-title"><h3 id="appearance-title">Appearance</h3><div class="field-label" id="theme-mode-label">Theme</div><div class="segmented" id="theme-mode" role="radiogroup" aria-labelledby="theme-mode-label"><button type="button" role="radio" data-mode="system">System</button><button type="button" role="radio" data-mode="light">Light</button><button type="button" role="radio" data-mode="dark">Dark</button></div><label class="switch-row" for="pure-black"><span class="switch-text"><span class="switch-title">Pure black</span><span class="switch-hint" id="pure-black-hint">Black surfaces in the dark theme</span></span><input type="checkbox" role="switch" id="pure-black" aria-describedby="pure-black-hint"></label><div class="field-label" id="seed-label">Color</div><div id="seed-grid" role="radiogroup" aria-labelledby="seed-label"></div><p id="seed-name" aria-live="polite"></p><div class="field-label" id="style-label">Palette style</div><div id="style-grid" role="radiogroup" aria-labelledby="style-label"></div></section><section class="settings-section" id="updates-section" aria-labelledby="updates-title" hidden><h3 id="updates-title">Updates</h3><div class="update-row"><div class="update-text"><div id="update-version"></div><div id="update-status" aria-live="polite"></div></div><button id="app-update" type="button"><span class="update-ring" aria-hidden="true"></span><span id="update-label"></span></button></div></section></dialog><dialog id="icon-dialog" aria-labelledby="icon-title"><div class="icon-heading"><h2 id="icon-title">Choose an icon</h2><button class="icon" id="icon-close" aria-label="Close icon picker" data-icon="x"></button></div><div id="icon-grid"></div></dialog><script src="bridge.js"></script><script src="../node_modules/dompurify/dist/purify.min.js"></script><script type="module" src="renderer.js"></script></body></html>
+<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-ZF6xb+0dGdes17Tlq4cnUN3J006+yAE8cP6XhT6TPOA='; style-src 'self'; img-src 'self' data: https:; connect-src ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'; form-action 'none'"><title>Still Notes</title><link rel="icon" href="icon.svg"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="home.css"><script type="importmap">{"imports":{"../node_modules/@material/material-color-utilities/dynamiccolor/dynamic_color":"../node_modules/@material/material-color-utilities/dynamiccolor/dynamic_color.js","../node_modules/@material/material-color-utilities/dynamiccolor/dynamic_scheme":"../node_modules/@material/material-color-utilities/dynamiccolor/dynamic_scheme.js"}}</script></head><body>
+<div id="titlebar" aria-label="Application title bar" data-tauri-drag-region><img class="brand-mark" src="icon.svg" alt="" data-tauri-drag-region><button id="browse-toggle" class="icon" type="button" title="Show notes list (Ctrl+\)" aria-label="Show notes list" aria-pressed="false" aria-controls="sidebar" data-icon="panel"></button><div id="tabs" role="tablist" aria-label="Open notes" data-tauri-drag-region><button id="home-tab" aria-label="Home" class="tab" type="button" role="tab" aria-selected="true" title="Home (Alt+Home)"><span data-icon="home"></span><span class="tab-label">Home</span></button><div id="open-tabs" role="presentation" data-tauri-drag-region></div></div><button class="icon" id="tab-overflow" title="All open tabs" aria-label="All open tabs" data-icon="down" aria-haspopup="menu" hidden></button><button class="icon" id="tab-new" type="button" title="New note (Ctrl+N)" aria-label="New note" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v14M3 10h14"/></svg></button><div class="top-actions"><button id="search-open" aria-label="Search notes" class="search-trigger" type="button" title="Search notes (Ctrl+K)" aria-keyshortcuts="Control+K"><span data-icon="search"></span><span class="search-trigger-label">Search</span><kbd>Ctrl K</kbd></button><button id="open-folder" type="button" title="Switch notebook"><span data-icon="folder"></span><span id="workspace-name">Open folder</span><span data-icon="chevrons"></span></button><button class="icon" id="settings" type="button" title="Settings" aria-label="Settings" data-icon="settings"></button></div><div class="window-buttons" role="group" aria-label="Window controls"><button id="minimize" type="button" aria-label="Minimize" title="Minimize"><svg class="caption-icon" viewBox="0 0 12 12" aria-hidden="true"><path d="M1 6.5h10"/></svg></button><button id="maximize" type="button" aria-label="Maximize" title="Maximize"><svg class="caption-icon" viewBox="0 0 12 12" aria-hidden="true"><rect x="1.5" y="1.5" width="9" height="9"/></svg></button><button id="close" type="button" aria-label="Close" title="Close"><svg class="caption-icon" viewBox="0 0 12 12" aria-hidden="true"><path d="m1.5 1.5 9 9m0-9-9 9"/></svg></button></div></div>
+<div id="app" class="sidebar-hidden"><aside id="sidebar" aria-label="Notes list"><div class="section-label"><button id="folder-label" title="Create at the top level">Notes</button><button class="icon" id="new-in-list" title="New note (Ctrl+N)" aria-label="New note" data-icon="compose"></button><button class="icon" id="folder-create" title="New folder (Ctrl+Shift+N)" aria-label="New folder" data-icon="folder-plus"></button><button class="icon" id="refresh" title="Refresh notes" aria-label="Refresh notes" data-icon="refresh"></button></div><nav id="tree" aria-label="Notes and folders"></nav></aside><div id="sidebar-resize" role="separator" aria-label="Resize notes list" aria-orientation="vertical" aria-valuemin="220" aria-valuemax="480" aria-valuenow="280" tabindex="0" title="Drag to resize; double-click to reset"></div>
+<main>
+<section id="home" aria-labelledby="home-title" hidden>
+ <div class="home-page">
+  <div class="home-head">
+    <svg class="horizon" viewBox="0 0 640 190" fill="none" stroke="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="sky" x2="0" y2="1">
+          <stop stop-color="var(--sky)" stop-opacity="0"/>
+          <stop offset=".76" stop-color="var(--sky)" stop-opacity=".85"/>
+          <stop offset="1" stop-color="var(--sky)" stop-opacity=".24"/>
+        </linearGradient>
+        <linearGradient id="mist" x2="0" y2="1">
+          <stop stop-color="var(--ridge)"/>
+          <stop offset="1" stop-color="var(--sky)"/>
+        </linearGradient>
+        <radialGradient id="glow">
+          <stop stop-color="var(--sun)" stop-opacity=".45"/>
+          <stop offset="1" stop-color="var(--sun)" stop-opacity="0"/>
+        </radialGradient>
+        <path id="pine" d="M0 0l-2 8 1.1-.6-3.3 7.4 2.2-1-4.2 7.8 2.7-1.1-4.5 7.4 2.8-1L-10 35l4.1-1.2L-11 41l10-1v6h2v-6l10 1-5.4-8.1 4.2 1.7-5.4-8.1 3.2.9-4.4-7.2 2.8 1.5-4.4-8.2 2.3 1.4L1 7.5l1.1.7Z"/>
+        <g id="grove">
+          <use href="#pine" transform="translate(0 15) scale(.65)"/>
+          <use href="#pine" transform="translate(9 6) scale(.88)"/>
+          <use href="#pine" transform="translate(17 20) scale(.55)"/>
+          <use href="#pine" transform="translate(24 12) scale(.74)"/>
+          <use href="#pine" transform="translate(35 0)"/>
+          <use href="#pine" transform="translate(45 13) scale(.7)"/>
+          <use href="#pine" transform="translate(52 21) scale(.55)"/>
+        </g>
+        <g id="forest">
+          <use href="#grove"/>
+          <use href="#grove" transform="translate(58 11) scale(.74)"/>
+          <use href="#grove" transform="translate(152 5) scale(-.89 .89)"/>
+          <use href="#grove" transform="translate(155 14) scale(.7)"/>
+        </g>
+      </defs>
+      <path fill="url(#sky)" d="M0 0h640v190H0z"/>
+      <ellipse cx="395" cy="78" rx="132" ry="96" fill="url(#glow)"/>
+      <circle cx="395" cy="78" r="30" fill="var(--sun)"/>
+      <path stroke="var(--sky)" stroke-width="2" d="M332 84h53m-9 4h21m9-19h69m-27-4h-26"/>
+      <path fill="url(#mist)" d="M0 124 70 111 118 96 151 101 187 85 209 89 241 66 254 70 284 49 296 60 307 63 328 81 340 84 374 105 396 101 422 88 431 90 463 65 474 70 495 53 543 81 572 77 620 96 640 100V148H0Z"/>
+      <path fill="var(--sky)" opacity=".72" d="m284 49-19 30 14-12 2 6 6-12 19 17-15-9 3 5 34 13-21-24-11-3Zm-43 17-27 24 23-13-7 11 24-18ZM495 53l-20 27 16-12 5 5 2-10 26 15Z"/>
+      <path fill="var(--ridge)" opacity=".76" d="M0 84 74 65 124 80 157 76 194 97 222 92 244 101 268 95 299 102 318 112 354 122 386 116 430 104 480 87 512 92 574 61 640 53V145H0Z"/>
+      <path fill="var(--shore)" d="M0 88 66 91 125 107 188 116 209 114 245 124 287 128 318 139 234 147H0Zm640-14-54 6-33 16-26-1-43 15-24 4-17 9-48 12 245 9Z"/>
+      <path fill="var(--water)" d="M0 135h640v55H0z"/>
+      <path fill="var(--shore)" opacity=".44" d="m0 138 322-2-37 7 13 2-69 4-20 7-116 10-93 20Zm640-2-247-1 39 5-8 3 54 4 23 11 139 25Z"/>
+      <g stroke="var(--sun)" opacity=".82" stroke-width="1.3">
+        <path d="M380 137h29m-37 4h44m-34 4h16m4 0h22m-56 5h26m-10 4h26m-22 6h12m-25 7h23"/>
+      </g>
+      <path stroke="var(--ridge)" opacity=".75" d="M168 143h98m15 6h82m-161 6h72m37 5h43m58 5h63m-34-15h54m-86 5h27m-207 19h105m26-33h46m9 17h16m-63 10h50"/>
+      <g fill="var(--shore)">
+        <use href="#forest" transform="translate(428 116) scale(.49)"/>
+        <use href="#forest" transform="translate(223 121) scale(-.6 .45)"/>
+        <use href="#forest" transform="translate(110 110) scale(.38)"/>
+        <path d="m640 115-60 6-53 15-27 2-25 10-24 4 39 4 150 22Z"/>
+        <use href="#forest" transform="translate(611 119) scale(-.74 .76)"/>
+        <use href="#grove" transform="translate(530 87) scale(1.16)"/>
+      </g>
+      <g fill="var(--near)">
+        <path d="M0 122 89 136 126 143 147 143 217 161 110 169 0 185Zm640 5-53 13-34 15-25 2-28 10-41 6 77 17h104Z"/>
+        <use href="#forest" transform="translate(42 104) scale(.78 1.06)"/>
+        <use href="#grove" transform="translate(550 82) scale(1.68)"/>
+        <use href="#pine" transform="translate(592 54) scale(2.4)"/>
+        <use href="#pine" transform="translate(627 25) scale(3.16)"/>
+        <use href="#grove" transform="translate(518 135) scale(.72)"/>
+      </g>
+      <path stroke="var(--birds)" stroke-width="1.6" d="M311 33q6-1 10 4 2-6 8-7m-32 15q4 0 7 3 1-4 6-5m24-24q4 0 6 3 2-4 6-4"/>
+    </svg>
+    <p id="home-date"></p>
+    <h1 id="home-title">Home</h1>
+    <div class="home-actions">
+      <button id="home-new" class="primary" title="New note (Ctrl+N)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v14M3 10h14"/></svg>New note</button>
+      <button id="home-browse" aria-controls="sidebar" title="Show notes list (Ctrl+\)"><span data-icon="folder"></span>Browse notes</button>
+      <button id="home-folder" hidden><span data-icon="folder"></span>Open folder</button>
+    </div>
+  </div>
+  <form id="capture" autocomplete="off">
+    <span data-icon="compose"></span>
+    <input id="capture-input" aria-label="Quick note" placeholder="Capture a quick thought…" spellcheck="true">
+    <label class="capture-target">To <select id="capture-target" aria-label="Add to note"></select><span data-icon="down"></span></label>
+    <button id="capture-add" type="submit" disabled>Add<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 4v8H4m5-5-5 5 5 5"/></svg></button>
+  </form>
+  <p id="capture-status" role="status"></p>
+  <section id="first-note" hidden>
+    <h2>Start with a note</h2>
+    <p>Choose <strong>New note</strong> to start a Markdown file, or type a quick thought above and press <kbd>Enter</kbd> to save it in Inbox.</p>
+    <p id="notes-location"><span data-icon="folder"></span><span></span></p>
+  </section>
+  <div class="home-grid" hidden>
+    <section aria-labelledby="recent-title">
+      <h2 id="recent-title"><span data-icon="history"></span>Recent</h2>
+      <ol id="home-recent" class="home-list"></ol>
+      <p id="recent-empty" class="home-empty" hidden>Notes you edit will appear here.</p>
+    </section>
+    <div class="home-aside">
+      <section aria-labelledby="pinned-title">
+        <h2 id="pinned-title"><span data-icon="pin"></span>Pinned</h2>
+        <ol id="home-pinned" class="home-list"></ol>
+        <p id="pinned-empty" class="home-empty" hidden>Use the pin beside a recent note to keep it here.</p>
+      </section>
+      <section aria-labelledby="upcoming-title">
+        <h2 id="upcoming-title"><span data-icon="calendar"></span>Coming up</h2>
+        <ol id="home-upcoming" class="home-list"></ol>
+        <p id="upcoming-empty" class="home-empty" hidden>Add a date to a note, like “Call Sam on March 12”, to see it here.</p>
+      </section>
+    </div>
+  </div>
+ </div>
+</section>
+<header id="note-header" hidden>
+ <div id="breadcrumb"></div>
+ <div id="note-controls" hidden>
+  <div class="view-toggle" role="group" aria-label="Note view">
+    <button id="edit-mode" class="selected" aria-pressed="true" title="Write (Ctrl+E)"><span data-icon="compose"></span>Write</button>
+    <button id="preview-mode" aria-pressed="false" title="Read (Ctrl+E)"><span data-icon="book"></span>Read</button>
+  </div>
+  <button id="note-pin" class="icon" data-icon="pin" aria-pressed="false" aria-label="Pin to Home"></button>
+  <button id="note-menu" class="icon" title="Note options" aria-label="Note options" data-icon="more" aria-haspopup="menu"></button>
+ </div>
+</header>
+<div id="welcome"><img class="welcome-mark" src="icon.svg" alt=""><h1>Still Notes</h1><p>Open a folder to read and write Markdown notes.</p><button id="welcome-new" class="primary">New note</button><button id="welcome-open" class="welcome-secondary">Open folder</button></div>
+<section id="document" hidden><div id="writing-area" tabindex="-1"><div class="page"><input id="note-title" aria-label="Note title" spellcheck="false" placeholder="Untitled"><div id="format-bar" role="toolbar" aria-label="Markdown formatting"><button data-format="heading" title="Heading" data-icon="heading"></button><button data-format="bold" title="Bold (Ctrl+B)" data-icon="bold"></button><button data-format="italic" title="Italic (Ctrl+I)" data-icon="italic"></button><span class="separator"></span><button data-format="list" title="Bullet list" data-icon="list"></button><button data-format="task" title="Task list" data-icon="check"></button><button data-format="link" title="Link" data-icon="link"></button><button data-format="code" title="Code" data-icon="code"></button></div><textarea id="editor" aria-label="Markdown content" placeholder="Start writing…" spellcheck="true"></textarea><article id="preview" hidden></article></div></div><footer><span id="word-count">0 words</span><span id="save-state" role="status">Saved</span></footer></section>
+</main></div><dialog id="repositories-dialog" aria-labelledby="repositories-title"><div class="icon-heading"><h2 id="repositories-title">Notes folders</h2><button id="repositories-close" class="icon" aria-label="Close notes folders" data-icon="x"></button></div><div id="repositories-list"></div><p id="repositories-error" role="alert" hidden></p><button id="repository-add" class="primary">Open another folder</button></dialog><dialog id="search-dialog" aria-label="Search notes"><div id="search-field"><span data-icon="search"></span><input id="search-input" type="text" role="combobox" aria-expanded="true" aria-controls="search-results" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="Search notes and links" aria-label="Search notes and links"><button id="search-close" class="icon" type="button" aria-label="Close search" data-icon="x"></button></div><p id="search-heading" class="search-heading" aria-live="polite"></p><div id="search-results" role="listbox" aria-label="Results"></div><p id="search-empty" role="status" hidden></p><p id="search-hint"><span><kbd>↑</kbd><kbd>↓</kbd> Move</span><span><kbd>Enter</kbd> Open</span><span id="search-link-hint" hidden><kbd>Shift</kbd><kbd>Enter</kbd> Open link</span><span><kbd>Esc</kbd> Close</span></p></dialog><div id="toast" role="alert" hidden></div><div id="context" role="menu" hidden></div><dialog id="modal" aria-labelledby="modal-title" aria-describedby="modal-description"><form id="modal-form"><h2 id="modal-title"></h2><p id="modal-description"></p><div id="modal-field"><span id="modal-prefix"></span><input id="modal-input" autocomplete="off" aria-label="Name"></div><select id="modal-select" aria-label="Destination folder" hidden></select><p id="modal-error" role="alert" hidden></p><div class="modal-buttons"><button type="button" id="modal-cancel">Cancel</button><button type="submit" id="modal-submit" class="primary">Create</button></div></form></dialog><dialog id="shortcuts" aria-labelledby="shortcuts-title">
+ <div class="icon-heading"><h2 id="shortcuts-title">Keyboard shortcuts</h2><button id="shortcuts-close" class="icon" aria-label="Close keyboard shortcuts" data-icon="x"></button></div>
+ <dl>
+  <dt>Search notes and links</dt><dd><kbd>Ctrl</kbd><kbd>K</kbd></dd>
+  <dt>Show or hide notes</dt><dd><kbd>Ctrl</kbd><kbd>\</kbd></dd>
+  <dt>Go to Home</dt><dd><kbd>Alt</kbd><kbd>Home</kbd></dd>
+  <dt>New note</dt><dd><kbd>Ctrl</kbd><kbd>N</kbd></dd>
+  <dt>New folder</dt><dd><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>N</kbd></dd>
+  <dt>Next tab</dt><dd><kbd>Ctrl</kbd><kbd>Tab</kbd></dd>
+  <dt>Previous tab</dt><dd><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>Tab</kbd></dd>
+  <dt>Close tab</dt><dd><kbd>Ctrl</kbd><kbd>W</kbd></dd>
+  <dt>Switch Write and Read</dt><dd><kbd>Ctrl</kbd><kbd>E</kbd></dd>
+  <dt>Save now</dt><dd><kbd>Ctrl</kbd><kbd>S</kbd></dd>
+  <dt>Bold</dt><dd><kbd>Ctrl</kbd><kbd>B</kbd></dd>
+  <dt>Italic</dt><dd><kbd>Ctrl</kbd><kbd>I</kbd></dd>
+  <dt>Leave the editor</dt><dd><kbd>Esc</kbd></dd>
+  <dt>Keyboard shortcuts</dt><dd><kbd>F1</kbd></dd>
+ </dl>
+</dialog>
+<dialog id="settings-dialog" aria-labelledby="settings-title"><div class="icon-heading"><h2 id="settings-title">Settings</h2><button class="icon" id="settings-close" aria-label="Close settings" data-icon="x"></button></div><section class="settings-section" aria-labelledby="appearance-title"><h3 id="appearance-title">Appearance</h3><div class="field-label" id="theme-mode-label">Theme</div><div class="segmented" id="theme-mode" role="radiogroup" aria-labelledby="theme-mode-label"><button type="button" role="radio" data-mode="system">System</button><button type="button" role="radio" data-mode="light">Light</button><button type="button" role="radio" data-mode="dark">Dark</button></div><label class="switch-row" for="pure-black"><span class="switch-text"><span class="switch-title">Pure black</span><span class="switch-hint" id="pure-black-hint">Black surfaces in the dark theme</span></span><input type="checkbox" role="switch" id="pure-black" aria-describedby="pure-black-hint"></label><div class="field-label" id="seed-label">Color</div><div id="seed-grid" role="radiogroup" aria-labelledby="seed-label"></div><p id="seed-name" aria-live="polite"></p><div class="field-label" id="style-label">Palette style</div><div id="style-grid" role="radiogroup" aria-labelledby="style-label"></div></section><button id="show-shortcuts" type="button">Keyboard shortcuts <kbd>F1</kbd></button><section class="settings-section" id="updates-section" aria-labelledby="updates-title" hidden><h3 id="updates-title">Updates</h3><div class="update-row"><div class="update-text"><div id="update-version"></div><div id="update-status" aria-live="polite"></div></div><button id="app-update" type="button"><span class="update-ring" aria-hidden="true"></span><span id="update-label"></span></button></div></section></dialog><dialog id="icon-dialog" aria-labelledby="icon-title"><div class="icon-heading"><h2 id="icon-title">Choose an icon</h2><button class="icon" id="icon-close" aria-label="Close icon picker" data-icon="x"></button></div><div id="icon-grid"></div></dialog><script src="bridge.js"></script><script src="../node_modules/dompurify/dist/purify.min.js"></script><script type="module" src="renderer.js"></script></body></html>

@@ -17,6 +17,12 @@ test('reads the ways dates are written in lists',async()=>{
  for(const [line,expected] of Object.entries(cases))assert.equal(ymd(dateIn(line,today)?.date),expected,line);
 });
 
+test('skips invalid dates and prefers the first valid explicit year on a line',async()=>{
+ const {dateIn}=await load;
+ assert.equal(ymd(dateIn('Feb 30 or March 2 2027',today)?.date),'2027-3-2');
+ assert.equal(ymd(dateIn('Dec 10 or Dec 12 2027 or Dec 13 2028',today)?.date),'2027-12-12');
+});
+
 test('ignores lookalikes',async()=>{
  const {dateIn}=await load;
  for(const line of ['we may 3 people','https://example.com/2027/01/03/post','Feb 30 2027','version 1.2.3'])
@@ -29,6 +35,9 @@ test('drops the date from the title but keeps a line that is only a date',async(
  assert.equal(title('Music plan - Ends: January 3rd 2027'),'Music plan - Ends');
  assert.equal(title('Booster box arriving Dec 18th'),'Booster box arriving');
  assert.equal(title('Dec 18th'),'Dec 18th');
+ assert.equal(title('Order shelves by Dec 18th'),'Order shelves');
+ assert.equal(title('Call Sam on March 12'),'Call Sam');
+ assert.equal(title('Dec 18th – Call Sam'),'Call Sam');
  assert.equal(title('Renews (Dec 18) yearly'),'Renews yearly');
 });
 

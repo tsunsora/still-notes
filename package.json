@@ -1,7 +1,7 @@
 {
   "name": "still-notes",
   "productName": "Still Notes",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "A quiet space for Markdown notes",
   "author": "Still Notes",
   "license": "MIT",
@@ -10,7 +10,7 @@
     "start": "tauri dev",
     "build": "tauri build",
     "sign-update": "node scripts/sign-update.cjs",
-    "test": "node --test tests/note-links.test.cjs tests/search.test.cjs tests/dates.test.cjs && npm run build:frontend && cargo test --manifest-path src-tauri/Cargo.toml",
+    "test": "node --test tests/note-links.test.cjs tests/search.test.cjs tests/dates.test.cjs tests/update-trust.test.cjs && npm run build:frontend && cargo test --manifest-path src-tauri/Cargo.toml",
     "test:integration": "node tests/run-integration.cjs",
     "prepare-release": "node scripts/prepare-release.cjs"
   },

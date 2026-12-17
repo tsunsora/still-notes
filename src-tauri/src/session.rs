@@ -3,6 +3,7 @@
 
 use crate::paths::{remap, within_prefix};
 use serde_json::{json, Value};
+use std::collections::HashSet;
 
 fn number(value: &Value) -> i64 {
     match value.as_f64() {
@@ -22,15 +23,16 @@ pub const HOME: &str = ":home";
 const MAX_TABS: usize = 12;
 
 fn unique_paths(value: Option<&Value>, limit: usize) -> Vec<String> {
-    let mut out: Vec<String> = Vec::new();
-    for item in value.and_then(Value::as_array).map(Vec::as_slice).unwrap_or(&[]) {
-        if let Some(p) = item.as_str().filter(|p| !p.is_empty()) {
-            if !out.iter().any(|e| e == p) && out.len() < limit {
-                out.push(p.to_string());
-            }
-        }
-    }
-    out
+    let mut seen = HashSet::new();
+    value
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .filter(|p| !p.is_empty() && seen.insert(*p))
+        .take(limit)
+        .map(String::from)
+        .collect()
 }
 
 pub fn normalize_workspace_state(value: &Value) -> Option<Value> {
@@ -41,10 +43,7 @@ pub fn normalize_workspace_state(value: &Value) -> Option<Value> {
     let tabs = unique_paths(object.get("tabs"), MAX_TABS);
     let view = string(object.get("view").unwrap_or(&Value::Null));
     let view = if view == HOME || tabs.contains(&view) { view } else if view.is_empty() && tabs.is_empty() { String::new() } else { HOME.to_string() };
-    let direction = match note["selectionDirection"].as_str() {
-        Some(d @ ("forward" | "backward")) => d,
-        _ => "none",
-    };
+    let direction = note["selectionDirection"].as_str().filter(|s| matches!(*s, "forward" | "backward")).unwrap_or("none");
     Some(json!({
         "expanded": expanded,
         "selectedFolder": string(object.get("selectedFolder").unwrap_or(&Value::Null)),
