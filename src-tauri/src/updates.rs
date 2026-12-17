@@ -10,21 +10,67 @@
 use base64::{engine::general_purpose::STANDARD as B64, Engine};
 use ed25519_dalek::{pkcs8::DecodePublicKey, Signature, Verifier, VerifyingKey};
 use futures_util::StreamExt;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha512};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 pub const APP_ID: &str = "com.still.notes";
 pub const OWNER: &str = "tsunsora";
 pub const REPO: &str = "still-notes";
 const PUBLIC_KEY: &str = include_str!("../../src/update-public-key.pem");
-const POLL_INTERVAL: Duration = Duration::from_secs(4 * 60 * 60);
-const RETRY_INTERVAL: Duration = Duration::from_secs(60);
-const MAX_RETRY_INTERVAL: Duration = Duration::from_secs(60 * 60);
+const DAY_MS: u64 = 24 * 60 * 60 * 1000;
 const MAX_INSTALLER_SIZE: u64 = 512 * 1024 * 1024;
+
+#[derive(Clone, Serialize, Deserialize, Debug, PartialEq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Preferences {
+    daily: bool,
+    automatic: bool,
+    last_checked: u64,
+    // For display only. No cached version or filename authorizes an install.
+    offered: String,
+}
+
+impl Default for Preferences {
+    fn default() -> Self {
+        Self { daily: true, automatic: false, last_checked: 0, offered: String::new() }
+    }
+}
+
+impl Preferences {
+    fn change(&mut self, key: &str, enabled: bool) -> Result<(), String> {
+        match key {
+            "daily" => {
+                self.daily = enabled;
+                self.automatic &= enabled;
+            }
+            "automatic" => {
+                self.automatic = enabled;
+                self.daily |= enabled;
+            }
+            _ => return Err("Unknown update preference.".into()),
+        }
+        Ok(())
+    }
+
+    fn normalize(&mut self, current: &str, now: u64) {
+        self.automatic &= self.daily;
+        if self.last_checked > now {
+            self.last_checked = 0;
+        }
+        if !self.offered.is_empty() && (!is_version(&self.offered) || !newer(&self.offered, current)) {
+            self.offered.clear();
+            self.last_checked = 0;
+        }
+    }
+}
+
+fn now_ms() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis() as u64
+}
 
 #[derive(Clone, Serialize, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -36,6 +82,53 @@ pub struct UpdateState {
     pub percent: u32,
     pub message: String,
     pub background: bool,
+    pub failed_install: bool,
+    #[serde(flatten)]
+    pub preferences: Preferences,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum Action {
+    Background,
+    Check,
+    Download,
+}
+
+// Written before handing off to NSIS. Only a newer running version proves
+// the handoff succeeded. A failed digest may be retried explicitly.
+#[derive(Serialize, Deserialize)]
+struct Attempt {
+    version: String,
+    sha512: String,
+}
+
+// Only remove files with the updater's own generated names. A process exit
+// during a transfer can leave a partial download behind.
+fn clean_cache(downloads: &Path, keep_version: &str) {
+    let Ok(entries) = std::fs::read_dir(downloads) else { return };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let Some(name) = name.to_str() else { continue };
+        let version = name.strip_prefix("Still-Notes-Setup-").and_then(|s| s.strip_suffix(".exe"));
+        let partial = name.strip_prefix('.').and_then(|s| s.strip_suffix(".part").or_else(|| s.strip_suffix(".tmp")));
+        if version.is_some_and(|v| is_version(v) && v != keep_version) || partial.is_some_and(|s| uuid::Uuid::parse_str(s).is_ok()) {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
+}
+
+fn pending_install(downloads: &Path, current: &str) -> Option<Attempt> {
+    let path = downloads.join("install-pending.json");
+    let attempt: Attempt = serde_json::from_slice(&std::fs::read(&path).ok()?).ok()?;
+    if !is_version(&attempt.version) || !is_b64_sha512(&attempt.sha512) {
+        return None;
+    }
+    if newer(&attempt.version, current) {
+        Some(attempt)
+    } else {
+        let _ = std::fs::remove_file(path);
+        None
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -50,6 +143,7 @@ pub enum UpdateError {
     InvalidRelease,
     Checksum,
     MissingMetadata,
+    Storage,
     Network,
 }
 
@@ -57,7 +151,10 @@ impl UpdateError {
     fn message(&self) -> &'static str {
         match self {
             UpdateError::InvalidRelease | UpdateError::Checksum => "The update did not pass release verification and will not be installed.",
-            UpdateError::MissingMetadata => "The latest GitHub release needs its latest.yml update file. Try again after an update-enabled release is published.",
+            UpdateError::MissingMetadata => {
+                "The latest GitHub release needs its latest.yml update file. Try again after an update-enabled release is published."
+            }
+            UpdateError::Storage => "Could not save update preferences or the installer.",
             UpdateError::Network => "Could not update Still Notes. Check your connection, then try again.",
         }
     }
@@ -93,7 +190,12 @@ pub fn signing_payload(release: &Release) -> Vec<u8> {
 pub fn verify_release_signature(info: &Value, document: &Value, key: &VerifyingKey) -> Result<Release, UpdateError> {
     let release = release_details(info)?;
     let signature = document["signature"].as_str().filter(|s| is_b64_sha512(s)).ok_or(UpdateError::InvalidRelease)?;
-    if document["schema"] != json!(1) || document["app"] != json!(APP_ID) || document["version"] != json!(release.version) || document["file"] != json!(release.file) || document["sha512"] != json!(release.sha512) {
+    if document["schema"] != json!(1)
+        || document["app"] != json!(APP_ID)
+        || document["version"] != json!(release.version)
+        || document["file"] != json!(release.file)
+        || document["sha512"] != json!(release.sha512)
+    {
         return Err(UpdateError::InvalidRelease);
     }
     let bytes: [u8; 64] = B64.decode(signature).ok().and_then(|b| b.try_into().ok()).ok_or(UpdateError::InvalidRelease)?;
@@ -135,6 +237,7 @@ fn client(feed: &Feed) -> reqwest::Client {
     reqwest::Client::builder()
         .user_agent("Still Notes updater")
         .connect_timeout(Duration::from_secs(15))
+        .timeout(Duration::from_secs(300))
         .redirect(reqwest::redirect::Policy::custom(move |attempt| {
             if attempt.previous().len() > 5 || (strict && !trusted_url(attempt.url())) {
                 attempt.stop()
@@ -147,7 +250,7 @@ fn client(feed: &Feed) -> reqwest::Client {
 }
 
 async fn fetch_small(client: &reqwest::Client, feed: &Feed, url: &str, missing: UpdateError) -> Result<Vec<u8>, UpdateError> {
-    let response = tokio::time::timeout(Duration::from_secs(20), client.get(url).send()).await.map_err(|_| UpdateError::Network)?.map_err(|_| UpdateError::Network)?;
+    let response = client.get(url).timeout(Duration::from_secs(20)).send().await.map_err(|_| UpdateError::Network)?;
     if response.status() == reqwest::StatusCode::NOT_FOUND {
         return Err(missing);
     }
@@ -175,6 +278,7 @@ pub fn newer(candidate: &str, current: &str) -> bool {
 /// Hooks into the app: notify the window, save before installing, and launch the installer.
 pub trait Host: Send + Sync + 'static {
     fn notify(&self, state: &UpdateState);
+    fn save_preferences(&self, prefs: &Preferences) -> Result<(), String>;
     fn before_install(&self) -> Result<(), String>;
     fn launch_installer(&self, installer: &std::path::Path, relaunch: bool) -> Result<(), String>;
     fn install_failed(&self);
@@ -182,36 +286,59 @@ pub trait Host: Send + Sync + 'static {
 
 struct Inner {
     state: UpdateState,
-    checking: bool,
+    busy: bool,
     running: bool,
-    failures: u32,
-    last_check: Option<Instant>,
-    generation: u64,
+    next_check: u64,
     release: Option<Release>,
-    installer: Option<PathBuf>,
+    attempted: Option<Attempt>,
 }
 
 #[derive(Clone)]
 pub struct Updates {
     inner: Arc<Mutex<Inner>>,
+    wake: Arc<tokio::sync::Notify>,
     host: Arc<dyn Host>,
     feed: Feed,
     downloads: PathBuf,
 }
 
 impl Updates {
-    pub fn new(current_version: &str, disabled_reason: &str, feed: Feed, downloads: PathBuf, host: Arc<dyn Host>) -> Self {
+    pub fn new(current_version: &str, disabled_reason: &str, feed: Feed, downloads: PathBuf, host: Arc<dyn Host>, mut preferences: Preferences) -> Self {
+        let now = now_ms();
+        preferences.normalize(current_version, now);
+        let attempted = if disabled_reason.is_empty() { pending_install(&downloads, current_version) } else { None };
+        if preferences.offered.is_empty() {
+            if let Some(last) = &attempted {
+                preferences.offered.clone_from(&last.version);
+            }
+        }
+        if disabled_reason.is_empty() {
+            clean_cache(&downloads, &preferences.offered);
+        }
+        let status = if !disabled_reason.is_empty() {
+            "disabled"
+        } else if !preferences.offered.is_empty() {
+            "known"
+        } else if preferences.last_checked > 0 {
+            "current"
+        } else {
+            "idle"
+        };
+        let next_check = (preferences.last_checked + DAY_MS).max(now + 10_000);
         let state = UpdateState {
-            status: if disabled_reason.is_empty() { "idle" } else { "disabled" }.into(),
+            status: status.into(),
             reason: disabled_reason.into(),
             current_version: current_version.into(),
-            version: String::new(),
+            version: preferences.offered.clone(),
             percent: 0,
             message: String::new(),
             background: false,
+            failed_install: attempted.as_ref().is_some_and(|a| a.version == preferences.offered),
+            preferences,
         };
         Updates {
-            inner: Arc::new(Mutex::new(Inner { state, checking: false, running: false, failures: 0, last_check: None, generation: 0, release: None, installer: None })),
+            inner: Arc::new(Mutex::new(Inner { state, busy: false, running: false, next_check, release: None, attempted })),
+            wake: Arc::new(tokio::sync::Notify::new()),
             host,
             feed,
             downloads,
@@ -232,160 +359,187 @@ impl Updates {
         state
     }
 
-    fn fail(&self, error: UpdateError) -> UpdateState {
-        if self.snapshot().status == "installing" {
-            self.host.install_failed();
-        }
-        self.publish(|s| {
-            s.status = "error".into();
-            s.message = error.message().into();
-        })
-    }
-
-    fn disabled(&self) -> bool {
-        !self.inner.lock().unwrap().state.reason.is_empty()
+    pub fn set_preference(&self, key: &str, enabled: bool) -> Result<UpdateState, String> {
+        let state = {
+            let mut inner = self.inner.lock().unwrap();
+            if !inner.state.reason.is_empty() || inner.state.status == "installing" {
+                return Err("Update settings are unavailable.".into());
+            }
+            let mut prefs = inner.state.preferences.clone();
+            prefs.change(key, enabled)?;
+            self.host.save_preferences(&prefs)?;
+            inner.state.preferences = prefs;
+            if key == "automatic" && enabled && inner.state.status == "known" {
+                inner.next_check = 0;
+            }
+            inner.state.clone()
+        };
+        self.host.notify(&state);
+        self.resume();
+        Ok(state)
     }
 
     pub fn start(&self) {
-        if self.disabled() {
-            return;
-        }
         {
             let mut inner = self.inner.lock().unwrap();
-            if inner.running {
+            if !inner.state.reason.is_empty() || inner.running {
                 return;
             }
             inner.running = true;
         }
-        self.schedule(Duration::from_secs(10));
+        // One timer for the lifetime of the app. Settings changes, manual
+        // checks and returning from sleep all recalculate the same deadline.
+        let this = self.clone();
+        tauri::async_runtime::spawn(async move {
+            loop {
+                let delay = {
+                    let inner = this.inner.lock().unwrap();
+                    if !inner.running {
+                        return;
+                    }
+                    if inner.busy || !inner.state.preferences.daily || inner.state.status == "installing" {
+                        None
+                    } else if inner.state.preferences.automatic && inner.state.status == "available" {
+                        Some(0)
+                    } else {
+                        Some(inner.next_check.saturating_sub(now_ms()))
+                    }
+                };
+                match delay {
+                    None => this.wake.notified().await,
+                    Some(0) => {
+                        this.run(Action::Background).await;
+                    }
+                    Some(ms) => {
+                        let _ = tokio::time::timeout(Duration::from_millis(ms), this.wake.notified()).await;
+                    }
+                }
+            }
+        });
     }
 
     pub fn stop(&self) {
-        let mut inner = self.inner.lock().unwrap();
-        inner.running = false;
-        inner.generation += 1;
+        self.inner.lock().unwrap().running = false;
+        self.resume();
     }
 
-    fn schedule(&self, delay: Duration) {
-        let generation = {
-            let mut inner = self.inner.lock().unwrap();
-            inner.generation += 1;
-            if !inner.running || matches!(inner.state.status.as_str(), "ready" | "installing") {
-                return;
-            }
-            inner.generation
-        };
-        let this = self.clone();
-        tauri::async_runtime::spawn(async move {
-            tokio::time::sleep(delay).await;
-            if this.inner.lock().unwrap().generation == generation {
-                this.check(true).await;
-            }
-        });
-    }
-
-    /// Timers drift across sleep; returning to the window is a natural moment to catch up.
     pub fn resume(&self) {
-        let due = {
-            let inner = self.inner.lock().unwrap();
-            match inner.last_check {
-                Some(last) if inner.running && !inner.checking && last.elapsed() >= RETRY_INTERVAL => inner.state.status == "error" || last.elapsed() >= POLL_INTERVAL,
-                _ => false,
-            }
-        };
-        if due {
-            let this = self.clone();
-            tauri::async_runtime::spawn(async move {
-                this.check(true).await;
-            });
-        }
+        self.wake.notify_one();
     }
 
-    pub async fn check(&self, background: bool) -> UpdateState {
-        {
+    // Keep the check, cache verification and download mutually exclusive. Only a
+    // verified signature from this session can be used for a manual download.
+    pub async fn run(&self, action: Action) -> UpdateState {
+        let background = action == Action::Background;
+        let (state, selected) = {
             let mut inner = self.inner.lock().unwrap();
-            if !inner.state.reason.is_empty() || matches!(inner.state.status.as_str(), "ready" | "installing") {
+            if !inner.state.reason.is_empty()
+                || inner.state.status == "installing"
+                || inner.busy
+                || (background && (!inner.running || !inner.state.preferences.daily))
+                || (action == Action::Download && inner.state.status != "available")
+            {
                 return inner.state.clone();
             }
-            if inner.checking {
-                if !background && inner.state.background {
-                    inner.state.background = false;
-                    let state = inner.state.clone();
-                    drop(inner);
-                    self.host.notify(&state);
-                    return state;
+            let download = action == Action::Download || (background && inner.state.preferences.automatic && inner.state.status == "available");
+            if background && !download && now_ms() < inner.next_check {
+                return inner.state.clone();
+            }
+            let selected = if download { inner.release.clone() } else { None };
+            inner.busy = true;
+            inner.state.status = if selected.is_some() { "downloading" } else { "checking" }.into();
+            inner.state.background = background;
+            inner.state.percent = 0;
+            inner.state.message.clear();
+            (inner.state.clone(), selected)
+        };
+        self.host.notify(&state);
+        let checking = selected.is_none();
+        let result = self.run_check(selected).await;
+        let state = {
+            let mut inner = self.inner.lock().unwrap();
+            inner.busy = false;
+            if checking {
+                inner.next_check = now_ms() + if result.is_err() { 60 * 60 * 1000 } else { DAY_MS };
+            }
+            match result {
+                Ok(status) => inner.state.status = status.into(),
+                Err(error) => {
+                    inner.state.status = "error".into();
+                    inner.state.message = error.message().into();
                 }
-                return inner.state.clone();
             }
-            inner.checking = true;
-            inner.generation += 1;
-            inner.last_check = Some(Instant::now());
-        }
-        self.publish(|s| {
-            s.status = "checking".into();
-            s.message.clear();
-            s.version.clear();
-            s.percent = 0;
-            s.background = background;
-        });
-        let state = match self.run_check().await {
-            Ok(state) => state,
-            Err(error) => self.fail(error),
+            inner.state.clone()
         };
-        let failures = {
-            let mut inner = self.inner.lock().unwrap();
-            inner.checking = false;
-            inner.failures = if state.status == "error" { inner.failures + 1 } else { 0 };
-            inner.failures
-        };
-        self.schedule(if failures > 0 { (RETRY_INTERVAL * 2u32.pow((failures - 1).min(6))).min(MAX_RETRY_INTERVAL) } else { POLL_INTERVAL });
+        self.host.notify(&state);
+        self.resume();
         state
     }
 
-    async fn run_check(&self) -> Result<UpdateState, UpdateError> {
-        let client = client(&self.feed);
-        let metadata = fetch_small(&client, &self.feed, &self.feed.latest, UpdateError::MissingMetadata).await?;
+    async fn latest(&self, client: &reqwest::Client) -> Result<Option<Release>, UpdateError> {
+        let metadata = fetch_small(client, &self.feed, &self.feed.latest, UpdateError::MissingMetadata).await?;
         let info: Value = serde_yaml::from_slice(&metadata).map_err(|_| UpdateError::InvalidRelease)?;
-        let current = self.snapshot().current_version;
-        let candidate = info["version"].as_str().unwrap_or("");
-        if !newer(candidate, &current) {
-            if !is_version(candidate) {
-                return Err(UpdateError::InvalidRelease);
-            }
-            return Ok(self.publish(|s| {
-                s.status = "current".into();
-                s.message.clear();
-            }));
+        let candidate = info["version"].as_str().filter(|v| is_version(v)).ok_or(UpdateError::InvalidRelease)?;
+        if !newer(candidate, &self.snapshot().current_version) {
+            return Ok(None);
         }
         let release = release_details(&info)?;
-        let base = format!("{}/v{}/{}", self.feed.download_base, release.version, release.file);
-        let signature = fetch_small(&client, &self.feed, &format!("{base}.sig"), UpdateError::InvalidRelease).await?;
+        let url = format!("{}/v{}/{}.sig", self.feed.download_base, release.version, release.file);
+        let signature = fetch_small(client, &self.feed, &url, UpdateError::InvalidRelease).await?;
         if signature.len() > 4096 {
             return Err(UpdateError::InvalidRelease);
         }
-        let document: Value = serde_json::from_slice(&signature).map_err(|_| UpdateError::InvalidRelease)?;
-        let release = verify_release_signature(&info, &document, &self.feed.key)?;
-        let version = release.version.clone();
-        self.publish(|s| {
-            s.status = "downloading".into();
-            s.version = version;
-            s.percent = 0;
-        });
-        let installer = self.download(&client, &base, &release).await?;
-        {
-            let mut inner = self.inner.lock().unwrap();
-            inner.release = Some(release.clone());
-            inner.installer = Some(installer);
-        }
-        Ok(self.publish(|s| {
-            s.status = "ready".into();
-            s.version = release.version.clone();
-            s.percent = 100;
-            s.message.clear();
-        }))
+        let document = serde_json::from_slice(&signature).map_err(|_| UpdateError::InvalidRelease)?;
+        verify_release_signature(&info, &document, &self.feed.key).map(Some)
     }
 
-    async fn download(&self, client: &reqwest::Client, url: &str, release: &Release) -> Result<PathBuf, UpdateError> {
+    async fn run_check(&self, selected: Option<Release>) -> Result<&'static str, UpdateError> {
+        let client = client(&self.feed);
+        let download = selected.is_some();
+        let release = if let Some(release) = selected {
+            release
+        } else {
+            let found = self.latest(&client).await?;
+            let mut inner = self.inner.lock().unwrap();
+            let mut prefs = inner.state.preferences.clone();
+            prefs.last_checked = now_ms();
+            prefs.offered = found.as_ref().map(|r| r.version.clone()).unwrap_or_default();
+            self.host.save_preferences(&prefs).map_err(|_| UpdateError::Storage)?;
+            if inner.state.preferences.offered != prefs.offered {
+                clean_cache(&self.downloads, &prefs.offered);
+            }
+            inner.state.version.clone_from(&prefs.offered);
+            inner.state.preferences = prefs;
+            inner.state.failed_install = found.as_ref().is_some_and(|r| inner.attempted.as_ref().is_some_and(|a| a.sha512 == r.sha512));
+            inner.release.clone_from(&found);
+            let Some(release) = found else { return Ok("current") };
+            release
+        };
+        let path = self.downloads.join(&release.file);
+        if path.is_file() {
+            let cached = path.clone();
+            let expected = release.clone();
+            let valid = tokio::task::spawn_blocking(move || verified_file(&cached, &expected).is_some()).await.map_err(|_| UpdateError::Storage)?;
+            if valid {
+                self.publish(|s| s.percent = 100);
+                return Ok("ready");
+            }
+            let _ = std::fs::remove_file(&path);
+            if !download && !self.snapshot().preferences.automatic {
+                self.publish(|s| s.message = "The saved download failed verification. Download it again.".into());
+            }
+        }
+        if !download && !self.snapshot().preferences.automatic {
+            return Ok("available");
+        }
+        self.publish(|s| s.status = "downloading".into());
+        let url = format!("{}/v{}/{}", self.feed.download_base, release.version, release.file);
+        self.download(&client, &url, &release).await?;
+        self.publish(|s| s.percent = 100);
+        Ok("ready")
+    }
+
+    async fn download(&self, client: &reqwest::Client, url: &str, release: &Release) -> Result<(), UpdateError> {
         use tokio::io::AsyncWriteExt;
         let response = client.get(url).send().await.map_err(|_| UpdateError::Network)?;
         if !response.status().is_success() || (self.feed.trusted_hosts && !trusted_url(response.url())) {
@@ -395,78 +549,114 @@ impl Updates {
         if total > MAX_INSTALLER_SIZE {
             return Err(UpdateError::InvalidRelease);
         }
-        let _ = std::fs::remove_dir_all(&self.downloads);
-        std::fs::create_dir_all(&self.downloads).map_err(|_| UpdateError::Network)?;
-        let path = self.downloads.join(&release.file);
-        let mut file = tokio::fs::File::create(&path).await.map_err(|_| UpdateError::Network)?;
-        let mut hasher = Sha512::new();
-        let mut received: u64 = 0;
-        let mut stream = response.bytes_stream();
-        while let Some(chunk) = stream.next().await {
-            let chunk = chunk.map_err(|_| UpdateError::Network)?;
-            received += chunk.len() as u64;
-            if received > MAX_INSTALLER_SIZE {
-                return Err(UpdateError::InvalidRelease);
-            }
-            hasher.update(&chunk);
-            file.write_all(&chunk).await.map_err(|_| UpdateError::Network)?;
-            if let Some(progress) = (received * 100).checked_div(total) {
-                let percent = progress.min(100) as u32;
-                if percent != self.snapshot().percent {
-                    self.publish(|s| {
-                        if s.status == "downloading" {
-                            s.percent = percent;
-                        }
-                    });
+        tokio::fs::create_dir_all(&self.downloads).await.map_err(|_| UpdateError::Storage)?;
+        let temp = self.downloads.join(format!(".{}.part", uuid::Uuid::new_v4()));
+        let mut file = tokio::fs::OpenOptions::new().write(true).create_new(true).open(&temp).await.map_err(|_| UpdateError::Storage)?;
+        let result = async {
+            let mut hasher = Sha512::new();
+            let mut received: u64 = 0;
+            let mut stream = response.bytes_stream();
+            while let Some(chunk) = stream.next().await {
+                let chunk = chunk.map_err(|_| UpdateError::Network)?;
+                received += chunk.len() as u64;
+                if received > MAX_INSTALLER_SIZE {
+                    return Err(UpdateError::InvalidRelease);
+                }
+                hasher.update(&chunk);
+                file.write_all(&chunk).await.map_err(|_| UpdateError::Storage)?;
+                if let Some(progress) = (received * 100).checked_div(total) {
+                    let percent = progress.min(99) as u32;
+                    if percent != self.snapshot().percent {
+                        self.publish(|s| s.percent = percent);
+                    }
                 }
             }
+            file.flush().await.map_err(|_| UpdateError::Storage)?;
+            drop(file);
+            if B64.encode(hasher.finalize()) != release.sha512 {
+                return Err(UpdateError::Checksum);
+            }
+            tokio::fs::rename(&temp, self.downloads.join(&release.file)).await.map_err(|_| UpdateError::Storage)
         }
-        file.flush().await.map_err(|_| UpdateError::Network)?;
-        drop(file);
-        if B64.encode(hasher.finalize()) != release.sha512 {
-            let _ = std::fs::remove_file(&path);
-            return Err(UpdateError::Checksum);
+        .await;
+        if result.is_err() {
+            let _ = tokio::fs::remove_file(temp).await;
         }
-        Ok(path)
+        result
     }
 
-    /// Re-hashes the installer just before launching it, so a file swapped after
-    /// download is never run.
-    fn verify_installer(&self) -> Result<PathBuf, UpdateError> {
-        let inner = self.inner.lock().unwrap();
-        let (Some(release), Some(path)) = (&inner.release, &inner.installer) else { return Err(UpdateError::Checksum) };
-        let bytes = std::fs::read(path).map_err(|_| UpdateError::Checksum)?;
-        if path.file_name().map(|n| n.to_string_lossy().into_owned()) != Some(release.file.clone()) || B64.encode(Sha512::digest(&bytes)) != release.sha512 {
-            return Err(UpdateError::Checksum);
-        }
-        Ok(path.clone())
-    }
-
-    pub fn install(&self, relaunch: bool) -> Result<UpdateState, String> {
-        if self.snapshot().status != "ready" {
-            return Err("No downloaded update is ready to install.".into());
-        }
-        self.publish(|s| {
-            s.status = "installing".into();
-            s.message.clear();
-        });
-        let installer = match self.verify_installer() {
-            Ok(path) => path,
-            Err(error) => return Err(self.fail(error).message),
+    /// Returns false when an ordinary close should proceed without an installer.
+    pub fn install(&self, relaunch: bool) -> Result<bool, String> {
+        let (state, release) = {
+            let mut inner = self.inner.lock().unwrap();
+            if inner.state.status == "installing" {
+                return Ok(true);
+            }
+            if !relaunch && (!inner.state.preferences.automatic || inner.state.failed_install) {
+                return Ok(false);
+            }
+            if inner.busy || inner.state.status != "ready" {
+                return if relaunch { Err("No downloaded update is ready to install.".into()) } else { Ok(false) };
+            }
+            let release = inner.release.clone().ok_or("No verified release.")?;
+            inner.state.status = "installing".into();
+            inner.state.message.clear();
+            (inner.state.clone(), release)
         };
-        if let Err(error) = self.host.before_install() {
+        self.host.notify(&state);
+        let path = self.downloads.join(&release.file);
+        let result = self.launch(&path, &release, relaunch);
+        if let Err(error) = result {
             self.host.install_failed();
             self.publish(|s| {
-                s.status = "ready".into();
-                s.message = "Could not save pending changes. Please try again.".into();
+                s.status = "error".into();
+                s.message.clone_from(&error);
+                s.background = false;
             });
+            self.resume();
             return Err(error);
         }
-        if self.host.launch_installer(&installer, relaunch).is_err() {
-            return Err(self.fail(UpdateError::Network).message);
-        }
-        Ok(self.snapshot())
+        Ok(true)
     }
+
+    fn launch(&self, path: &Path, release: &Release, relaunch: bool) -> Result<(), String> {
+        // Keep the read handle open through CreateProcess to prevent a Windows
+        // writer from swapping out the file after the final checksum.
+        let _file = verified_file(path, release).ok_or(UpdateError::Checksum.message())?;
+        self.host.before_install()?;
+        let attempt = Attempt { version: release.version.clone(), sha512: release.sha512.clone() };
+        let temp = self.downloads.join(format!(".{}.tmp", uuid::Uuid::new_v4()));
+        let bytes = serde_json::to_vec(&attempt).map_err(|_| UpdateError::Storage.message())?;
+        if std::fs::write(&temp, bytes).and_then(|_| std::fs::rename(&temp, self.downloads.join("install-pending.json"))).is_err() {
+            let _ = std::fs::remove_file(temp);
+            return Err(UpdateError::Storage.message().into());
+        }
+        if self.host.launch_installer(path, relaunch).is_err() {
+            let mut inner = self.inner.lock().unwrap();
+            inner.attempted = Some(attempt);
+            inner.state.failed_install = true;
+            return Err("Could not start the installer. Check for updates to retry.".into());
+        }
+        Ok(())
+    }
+}
+
+fn verified_file(path: &Path, release: &Release) -> Option<std::fs::File> {
+    use std::io::Read;
+    if path.file_name()?.to_str()? != release.file || !path.symlink_metadata().ok()?.is_file() {
+        return None;
+    }
+    let mut options = std::fs::OpenOptions::new();
+    options.read(true);
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        options.share_mode(1); // FILE_SHARE_READ
+    }
+    let mut file = options.open(path).ok()?;
+    let mut hasher = Sha512::new();
+    let size = std::io::copy(&mut (&mut file).take(MAX_INSTALLER_SIZE + 1), &mut hasher).ok()?;
+    (size <= MAX_INSTALLER_SIZE && B64.encode(hasher.finalize()) == release.sha512).then_some(file)
 }
 
 #[cfg(test)]
@@ -487,6 +677,58 @@ mod tests {
     }
 
     #[test]
+    fn preferences_default_to_daily_checks_and_manual_downloads() {
+        let mut prefs: Preferences = serde_json::from_str("{}").unwrap();
+        assert!(prefs.daily && !prefs.automatic);
+        prefs.change("daily", false).unwrap();
+        assert!(!prefs.daily && !prefs.automatic);
+        prefs.change("automatic", true).unwrap();
+        assert!(prefs.daily && prefs.automatic);
+        prefs.change("daily", false).unwrap();
+        assert!(!prefs.daily && !prefs.automatic);
+        assert!(prefs.change("offered", true).is_err());
+        let mut saved: Preferences = serde_json::from_value(json!({"automatic":true,"daily":false,"lastChecked":99,"offered":"1.0.0"})).unwrap();
+        saved.normalize("1.1.0", 100);
+        assert_eq!(saved.last_checked, 0);
+        assert!(!saved.automatic && saved.offered.is_empty());
+        saved.last_checked = u64::MAX;
+        saved.normalize("1.1.0", 100);
+        assert_eq!(saved.last_checked, 0);
+    }
+
+    #[test]
+    fn handoff_is_only_cleared_after_running_the_updated_version() {
+        let dir = tempfile::tempdir().unwrap();
+        let pending = dir.path().join("install-pending.json");
+        let installer = dir.path().join("Still-Notes-Setup-3.0.0.exe");
+        let other = dir.path().join("unrelated.exe");
+        std::fs::write(&installer, b"installer").unwrap();
+        std::fs::write(&other, b"unrelated").unwrap();
+        std::fs::write(&pending, json!({"version":"3.0.0","sha512":sha()}).to_string()).unwrap();
+        assert_eq!(pending_install(dir.path(), "2.2.1").unwrap().sha512, sha());
+        assert!(pending.exists() && installer.exists());
+        assert!(pending_install(dir.path(), "3.0.0").is_none());
+        let partial = dir.path().join(format!(".{}.part", uuid::Uuid::new_v4()));
+        std::fs::write(&partial, b"partial").unwrap();
+        clean_cache(dir.path(), "");
+        assert!(!pending.exists() && !installer.exists() && !partial.exists() && other.exists());
+    }
+
+    #[test]
+    fn cached_installer_requires_the_expected_name_and_digest() {
+        let dir = tempfile::tempdir().unwrap();
+        let release = release_details(&info("3.0.0", &sha())).unwrap();
+        let path = dir.path().join(&release.file);
+        let other = dir.path().join("wrong.exe");
+        std::fs::write(&path, b"installer").unwrap();
+        std::fs::write(&other, b"installer").unwrap();
+        assert!(verified_file(&path, &release).is_some());
+        assert!(verified_file(&other, &release).is_none());
+        std::fs::write(&path, b"tampered").unwrap();
+        assert!(verified_file(&path, &release).is_none());
+    }
+
+    #[test]
     fn built_in_key_parses() {
         built_in_key();
     }
@@ -494,7 +736,10 @@ mod tests {
     #[test]
     fn payload_matches_json_stringify() {
         let release = Release { version: "1.2.3".into(), file: "Still-Notes-Setup-1.2.3.exe".into(), sha512: sha() };
-        assert_eq!(String::from_utf8(signing_payload(&release)).unwrap(), format!("{{\"app\":\"com.still.notes\",\"version\":\"1.2.3\",\"file\":\"Still-Notes-Setup-1.2.3.exe\",\"sha512\":\"{}\"}}", sha()));
+        assert_eq!(
+            String::from_utf8(signing_payload(&release)).unwrap(),
+            format!("{{\"app\":\"com.still.notes\",\"version\":\"1.2.3\",\"file\":\"Still-Notes-Setup-1.2.3.exe\",\"sha512\":\"{}\"}}", sha())
+        );
     }
 
     #[test]
@@ -504,7 +749,8 @@ mod tests {
         assert!(release_details(&info("02.0.0", &sha())).is_err());
         assert!(release_details(&info("2.0.0", "short")).is_err());
         assert!(release_details(&json!({"version":"2.0.0","files":[{"url":"Other.exe","sha512":sha()}]})).is_err());
-        let duplicate = json!({"version":"2.0.0","files":[{"url":"Still-Notes-Setup-2.0.0.exe","sha512":sha()},{"url":"Still-Notes-Setup-2.0.0.exe","sha512":sha()}]});
+        let duplicate =
+            json!({"version":"2.0.0","files":[{"url":"Still-Notes-Setup-2.0.0.exe","sha512":sha()},{"url":"Still-Notes-Setup-2.0.0.exe","sha512":sha()}]});
         assert!(release_details(&duplicate).is_err());
     }
 

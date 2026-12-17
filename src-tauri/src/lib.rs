@@ -6,6 +6,8 @@ mod paths;
 mod search;
 mod session;
 mod storage;
+#[cfg(windows)]
+mod installation;
 mod updates;
 #[cfg(windows)]
 mod windows_accent;
@@ -21,7 +23,7 @@ use std::time::Duration;
 use storage::{hash, RealIo};
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_dialog::DialogExt;
-use updates::{Feed, Host, UpdateState, Updates};
+use updates::{Action, Feed, Host, Preferences, UpdateState, Updates};
 
 const MAX_NOTE: u64 = 8 * 1024 * 1024;
 const DEFAULT_SEED: &str = "#56707a";
@@ -492,7 +494,24 @@ impl Host for AppHost {
             let _ = shared.app.emit_to("main", "update-state", state);
         }
     }
+    fn save_preferences(&self, prefs: &Preferences) -> Result<()> {
+        let shared = self.0.get().ok_or("Not ready.")?;
+        let mut core = shared.core.lock().unwrap();
+        let previous = core.settings.insert("updatePreferences".into(), json!(prefs));
+        if let Err(error) = core.save() {
+            if let Some(value) = previous {
+                core.settings.insert("updatePreferences".into(), value);
+            } else {
+                core.settings.remove("updatePreferences");
+            }
+            return Err(error);
+        }
+        Ok(())
+    }
     fn before_install(&self) -> Result<()> {
+        if !disabled_reason().is_empty() {
+            return Err("The Windows installation has changed. Reopen the installed copy of Still Notes.".into());
+        }
         let shared = self.0.get().ok_or("Not ready.")?;
         shared.persist_window_state()?;
         shared.closing.store(true, Ordering::SeqCst);
@@ -552,6 +571,10 @@ fn dispatch(shared: &Arc<Shared>, name: &str, args: &[Value]) -> Result<Value> {
             shared.updates().resume();
             return Ok(Value::Null);
         }
+        "update-preference" => {
+            let enabled = arg(args, 1).as_bool().ok_or("Invalid update preference.")?;
+            return shared.updates().set_preference(&arg_str(args, 0)?, enabled).map(|s| json!(s));
+        }
         "install-update" => return shared.updates().install(true).map(|s| json!(s)),
         "window-state" => return Ok(json!({"maximized": shared.window().is_some_and(|w| w.is_maximized().unwrap_or(false))})),
         "window" => {
@@ -579,15 +602,10 @@ fn dispatch(shared: &Arc<Shared>, name: &str, args: &[Value]) -> Result<Value> {
             return Ok(Value::Null);
         }
         "ready-close" => {
-            if shared.updates().snapshot().status == "installing" {
-                return Ok(Value::Null);
+            if !shared.updates().install(false)? {
+                shared.persist_window_state()?;
+                shared.finish_close();
             }
-            shared.persist_window_state()?;
-            if shared.updates().snapshot().status == "ready" {
-                shared.updates().install(false)?;
-                return Ok(Value::Null);
-            }
-            shared.finish_close();
             return Ok(Value::Null);
         }
         "home-notes" => {
@@ -943,9 +961,9 @@ async fn call(window: WebviewWindow, shared: tauri::State<'_, Arc<Shared>>, name
         return Ok(json!({"ok": false, "error": "Invalid request."}));
     }
     let shared = shared.inner().clone();
-    let result = if name == "check-updates" {
-        // Awaited on the async runtime; everything else does blocking file and dialog work.
-        Ok(json!(shared.updates().check(false).await))
+    let result = if matches!(name.as_str(), "check-updates" | "download-update") {
+        let action = if name == "check-updates" { Action::Check } else { Action::Download };
+        Ok(json!(shared.updates().run(action).await))
     } else {
         tauri::async_runtime::spawn_blocking(move || dispatch(&shared, &name, &args)).await.unwrap_or_else(|_| Err("Still Notes could not finish this request.".into()))
     };
@@ -995,12 +1013,10 @@ fn disabled_reason() -> &'static str {
         }
         return "development";
     }
-    let installed = std::env::current_exe().ok().and_then(|exe| exe.parent().map(|d| d.join("uninstall.exe").is_file())).unwrap_or(false);
-    if cfg!(windows) && installed {
-        ""
-    } else {
-        "portable"
-    }
+    #[cfg(windows)]
+    { installation::disabled_reason(env!("CARGO_PKG_VERSION")) }
+    #[cfg(not(windows))]
+    { "portable" }
 }
 
 fn feed() -> Feed {
@@ -1083,6 +1099,7 @@ pub fn run() {
         .setup(|app| {
             let handle = app.handle().clone();
             let core = load_core(&handle);
+            let preferences = core.settings.get("updatePreferences").cloned().and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default();
             let mode = normalize_appearance(core.settings.get("appearance"))["mode"].as_str().unwrap().to_string();
             let dark = match mode.as_str() {
                 "light" => false,
@@ -1104,7 +1121,7 @@ pub fn run() {
                 Ok(test) => PathBuf::from(test).join("updates"),
                 Err(_) => handle.path().app_local_data_dir().map(|d| d.join("updates")).unwrap_or_else(|_| std::env::temp_dir().join("still-notes-updates")),
             };
-            let updates = Updates::new(&handle.package_info().version.to_string(), disabled_reason(), feed(), downloads, Arc::new(AppHost(slot.clone())));
+            let updates = Updates::new(&handle.package_info().version.to_string(), disabled_reason(), feed(), downloads, Arc::new(AppHost(slot.clone())), preferences);
             let _ = shared.updates.set(updates);
             let _ = slot.set(shared.clone());
             app.manage(shared.clone());

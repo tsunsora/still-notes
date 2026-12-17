@@ -38,8 +38,14 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
   await page.getByRole('button',{name:`Still Notes ${versionLabel} · Check for updates`,exact:true}).waitFor();
   assert.equal(await page.locator('#update-label').textContent(),'Check for updates');
   assert.equal(await page.locator('#toast').isVisible(),false);
-  // Checking again from the button downloads the release; hold it at 37%.
+  // A check only offers the signed release. Hold the explicit download at 37%.
+  assert.equal(await page.locator('#update-daily').isChecked(),true);
+  assert.equal(await page.locator('#update-automatic').isChecked(),false);
   feed.failing=false;feed.holdAt(0.37);
+  await page.locator('#app-update').click();
+  await page.getByRole('button',{name:`Still Notes ${versionLabel} · Download`,exact:true}).waitFor();
+  assert.equal(feed.requests.some(url=>url.endsWith('.exe')),false);
+  assert.match(await page.locator('#update-daily-hint').textContent(),/Last checked/);
   await page.locator('#app-update').click();
   await page.getByRole('button',{name:`Still Notes ${versionLabel} · Downloading update · 37%`,exact:true}).waitFor();assert.equal(await page.locator('#app-update').isDisabled(),true);
   assert.equal(await page.locator('#update-label').textContent(),'37%');
@@ -47,6 +53,7 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
   await page.getByRole('button',{name:`Still Notes ${versionLabel} · Restart to update`,exact:true}).waitFor();
   assert.equal(await page.locator('#update-label').textContent(),'Restart to update');
   assert.match(await page.locator('#update-status').textContent(),/99\.0\.0 is ready/);
+  assert.doesNotMatch(await page.locator('#update-status').textContent(),/when you close/);
   assert.match(await page.locator('#app-update').getAttribute('title'),/Still Notes 99\.0\.0/);
   assert.equal(await page.locator('#settings.has-update').count(),1);
   await page.keyboard.press('Escape');await page.locator('#settings-dialog').waitFor({state:'hidden'});
@@ -55,7 +62,9 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
   await fs.writeFile(note,'External edit');
   await page.locator('#editor').fill('Keep my unsaved edit');await page.locator('#settings').click();await page.locator('#app-update').click();
   await page.getByRole('alert').filter({hasText:'This note changed in another app'}).waitFor();
-  assert.equal(await page.locator('body').evaluate(body=>body.inert),false);
+  // Autosave can show this alert before the restart's own save finishes.
+  await page.waitForFunction(()=>!document.querySelector('#settings-dialog').open&&!document.body.inert,null,{timeout:5000});
+  assert.equal(await page.locator('#editor').inputValue(),'Keep my unsaved edit');
   await page.locator('#close').click();
   await page.waitForFunction(()=>!document.body.inert);
   assert.equal(await page.locator('#editor').inputValue(),'Keep my unsaved edit');

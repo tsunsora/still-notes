@@ -708,43 +708,90 @@ attempt(async()=>{const initial=await api('init');
 function updateWindowControls(state){const maximized=state.maximized;const button=$('#maximize');button.title=maximized?'Restore down':'Maximize';button.setAttribute('aria-label',button.title);button.innerHTML=maximized?'<svg class="caption-icon" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 3.5v-2h6.5V8h-2"/><rect x="1.5" y="4" width="6.5" height="6.5"/></svg>':'<svg class="caption-icon" viewBox="0 0 12 12" aria-hidden="true"><rect x="1.5" y="1.5" width="9" height="9"/></svg>';}
 window.stillEvents.windowState(updateWindowControls);
 
-// Updates live in Settings. The sidebar's settings button carries a dot once an update is
-// ready; the dialog shows the version, what the updater is doing, and the one action.
-let updateState={status:'idle'},installingUpdate=false,currentVersion='',confirmedUntil=0;
+// A remembered release needs a fresh signature check before it can be downloaded.
+let updateState={status:'idle'},installingUpdate=false,savingUpdatePrefs=false,confirmedUntil=0;
 function renderUpdate(next){
- updateState=next;const button=$('#app-update');
- if(next.currentVersion)currentVersion=next.currentVersion;
- const status=installingUpdate?'installing':next.status==='error'&&next.background?'idle':next.status;
- const confirmed=status==='current'&&Date.now()<confirmedUntil,development=status==='disabled'&&next.reason==='development';
- $('#updates-section').hidden=!currentVersion;button.dataset.status=confirmed?'confirmed':status;
- button.style.setProperty('--progress',(status==='installing'?100:next.percent||0)+'%');
- button.disabled=['checking','downloading','installing'].includes(status)||development;
- const labels={idle:'Check for updates',checking:'Checking for updates…',current:'Up to date · Check again',downloading:`Downloading update · ${next.percent}%`,ready:'Restart to update',installing:'Installing update…',error:'Retry update check',disabled:development?'Development build':'Open releases on GitHub'};
- const short={idle:'Check for updates',checking:'Checking…',current:'Check again',confirmed:'Up to date',downloading:`${next.percent||0}%`,ready:'Restart to update',installing:'Installing…',error:'Try again',disabled:development?'Unavailable':'Open releases'};
- const statusText={idle:'Updates download in the background and install when you close.',checking:'Checking for updates…',current:'Still Notes is up to date.',downloading:`Downloading ${next.version?'version '+next.version:'an update'}…`,ready:`Version ${next.version} is ready. It installs when you close, or restart now.`,installing:'Installing update…',error:next.message||'Couldn’t check for updates.',disabled:development?'Updates are off in development builds.':'Automatic updates aren’t available for this copy.'};
- const versionLabel=`v${currentVersion}`,action=labels[status]||labels.idle;
+ updateState=next;
+ const button=$('#app-update'),status=installingUpdate?'installing':next.status==='error'&&next.background?'idle':next.status;
+ const confirmed=status==='current'&&Date.now()<confirmedUntil,development=next.reason==='development';
+ const versionLabel=`v${next.currentVersion}`,version=`Version ${next.version}`;
+ const disabledText=development?'Updates are off in development builds.':next.reason==='mismatch'
+  ?'This copy doesn’t match the Windows installation. Open the installed copy or reinstall Still Notes.'
+  :'Use the Windows installer to enable in-app updates.';
+ const label={
+  idle:'Check for updates',checking:'Checking…',current:confirmed?'Up to date':'Check again',
+  known:'Check again',available:'Download',downloading:`${next.percent}%`,ready:'Restart to update',
+  installing:'Installing…',error:'Try again',disabled:development?'Unavailable':'Open releases'
+ };
+ const details={
+  idle:'Check GitHub for a newer version.',checking:'Checking for updates…',current:'Still Notes is up to date.',
+  known:next.failedInstall?`${version} didn’t install. Check again to retry.`:`${version} was found. Check again to verify it.`,
+  available:next.message||(next.failedInstall?`${version} didn’t install. Download it again to retry.`:`${version} is available.`),
+  downloading:`Downloading version ${next.version}…`,
+  ready:next.failedInstall?`${version} didn’t install. Restart to try again.`:next.automatic
+   ?`${version} is ready. It will install when you close Still Notes.`:`${version} is ready. Restart to install it.`,
+  installing:'Installing update…',error:next.message||'Couldn’t check for updates.',disabled:disabledText
+ };
+ const action={current:'Up to date · Check again',downloading:`Downloading update · ${next.percent}%`,error:'Retry update check'}[status]||label[status];
+ $('#updates-section').hidden=!next.currentVersion;
  $('#update-version').textContent=`Still Notes ${versionLabel}`;
- $('#update-status').textContent=confirmed?statusText.current:statusText[status]||statusText.idle;
- $('#update-label').textContent=confirmed?short.confirmed:short[status]||short.idle;
- button.classList.toggle('primary',status==='ready'||status==='installing');
+ $('#update-status').textContent=details[status];
+ $('#update-label').textContent=label[status];
+ button.dataset.status=confirmed?'confirmed':status;
+ button.style.setProperty('--progress',(status==='installing'?100:next.percent||0)+'%');
+ button.disabled=['checking','downloading','installing'].includes(status)||development||savingUpdatePrefs;
+ button.classList.toggle('primary',['available','ready','installing'].includes(status));
  button.setAttribute('aria-label',`Still Notes ${versionLabel} · ${action}`);
- button.title=status==='ready'?`Restart to install Still Notes ${next.version}. Otherwise it installs when you close.`:next.message||action;
- $('#settings').classList.toggle('has-update',status==='ready');
- $('#settings').setAttribute('aria-label',status==='ready'?'Settings · Update ready':'Settings');
+ button.title=status==='ready'?`Restart to install Still Notes ${next.version}.`:action;
+ $('#update-check').hidden=!['available','ready'].includes(status);
+ $('#update-check').disabled=savingUpdatePrefs;
+ $('#update-preferences').hidden=status==='disabled';
+ $('#update-daily-hint').textContent=next.lastChecked
+  ?'Last checked '+new Date(next.lastChecked).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})
+  :'Look for updates once a day.';
+ for(const key of ['daily','automatic']){
+  const input=$('#update-'+key);
+  input.checked=!!next[key];input.disabled=savingUpdatePrefs||status==='installing';
+ }
+ const notice=['known','available','ready'].includes(status);
+ $('#settings').classList.toggle('has-update',notice);
+ $('#settings').setAttribute('aria-label',notice?(status==='ready'?'Settings · Update ready':'Settings · Update available'):'Settings');
 }
 window.stillEvents.updateState(renderUpdate);
+for(const key of ['daily','automatic']){
+ $('#update-'+key).onchange=async event=>{
+  const enabled=event.target.checked,previous=updateState;
+  let failure;
+  savingUpdatePrefs=true;
+  renderUpdate({...updateState,[key]:enabled});
+  try{
+   await api('update-preference',key,enabled);
+   renderUpdate(await api('update-state'));
+  }catch(error){
+   updateState=previous;failure=error.message;
+  }finally{
+   savingUpdatePrefs=false;
+   renderUpdate(updateState);
+   if(failure)$('#update-status').textContent=failure;
+  }
+ };
+}
+async function requestUpdate(command){
+ const next=await api(command);
+ if(next.status==='current'){confirmedUntil=Date.now()+2500;setTimeout(()=>renderUpdate(updateState),2600);}
+ renderUpdate(next);if(next.status==='error'&&!$('#settings-dialog').open)toast(next.message);
+}
+$('#update-check').onclick=attempt(()=>requestUpdate('check-updates'));
 $('#app-update').onclick=attempt(async()=>{
  if(updateState.status==='disabled'){await api('external','https://github.com/tsunsora/still-notes/releases/latest');return;}
  if(updateState.status==='ready'){
-  // Close Settings first so save conflicts and install errors surface over the note, not behind a modal.
+  // Close Settings first so save conflicts and install errors surface over the note.
   $('#settings-dialog').close();
   installingUpdate=true;document.body.inert=true;renderUpdate(updateState);
   try{await flush();await persistSession();await api('install-update');}
   finally{installingUpdate=false;document.body.inert=false;renderUpdate(updateState);}
  }else{
-  const next=await api('check-updates');
-  if(next.status==='current'){confirmedUntil=Date.now()+2500;setTimeout(()=>renderUpdate(updateState),2600);}
-  renderUpdate(next);if(next.status==='error'&&!$('#settings-dialog').open)toast(next.message);
+  await requestUpdate(updateState.status==='available'?'download-update':'check-updates');
  }
 });
 attempt(async()=>renderUpdate(await api('update-state')))();

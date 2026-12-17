@@ -14,7 +14,9 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
    try{
     const page=app.page,versionLabel='v'+(await app.call('update-state')).value.currentVersion;
     await page.locator('#settings').click();
+    if(!relaunch)await page.locator('#update-automatic').check();
     await page.getByRole('button',{name:`Still Notes ${versionLabel} · Check for updates`,exact:true}).click();
+    if(relaunch)await page.getByRole('button',{name:`Still Notes ${versionLabel} · Download`,exact:true}).click();
     await page.getByRole('button',{name:`Still Notes ${versionLabel} · Restart to update`,exact:true}).waitFor();
     assert.equal(await page.locator('#update-label').textContent(),'Restart to update');
     // The verified installer is cached in the profile's updates folder.
@@ -45,6 +47,7 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
    const {data}=await profile('bad-'+bad),log=path.join(data,'installation.json');
    const app=await open({STILL_TEST_DATA:data,...feed.env(log)});
    try{
+    assert((await app.call('update-preference','automatic',true)).ok);
     const state=(await app.call('check-updates')).value;
     assert.equal(state.status,'error',bad);assert.match(state.message,/did not pass release verification/);
     assert.equal(feed.requests.some(url=>url===`/v99.0.0/${feed.file}`),bad==='checksum','Only a verified signature allows the download');

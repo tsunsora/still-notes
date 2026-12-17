@@ -354,7 +354,14 @@ dialog input[role=switch]:disabled{opacity:.38;cursor:default}
 .palette-style[aria-checked=true]{background:var(--md-sys-color-secondary-container);color:var(--md-sys-color-on-secondary-container);font-weight:600}
 .palette-style .seed-swatch{width:28px;height:28px}
 .palette-style-name{white-space:nowrap}
+.updates-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.updates-heading h3{margin:0}
+#update-check{height:28px;margin:-6px 0;padding:0 8px;border-radius:14px;color:var(--accent);font-size:12px}
+#update-check:hover{background:var(--md-sys-color-surface-container-highest)}
+#update-preferences{margin-top:14px;padding-top:14px;border-top:1px solid var(--divider)}
+#update-preferences .switch-row:last-child{margin-bottom:0}
 .update-row{display:flex;align-items:center;gap:16px}
+@media(max-width:450px){.update-row{flex-direction:column;align-items:flex-start;gap:8px}}
 .update-text{flex:1;min-width:0}
 #update-version{font-size:14px;color:var(--text);font-variant-numeric:tabular-nums}
 #update-status{margin-top:2px;font-size:12px;line-height:1.5;color:var(--text-2)}

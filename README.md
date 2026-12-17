@@ -69,7 +69,7 @@ Choose **New note** to create a Markdown file. **Browse notes** opens the folder
 | **Reorganize** | Drag onto the middle of a folder to move inside it, between rows to reorder, or onto **Notes** to move to the top level. |
 | **Import** | Drag Markdown files from Explorer onto a folder to import copies. The originals stay where they are. |
 | **Customize** | Use **Change icon** on a note; the first icon resets it. Folder icons are fixed. Drag the notes list's edge to resize it, and double-click to reset. |
-| **Settings** | Click the gear in the title bar. Under Appearance, pick Light, Dark, or System; turn on Pure black for black surfaces in the dark theme; pick a color (your Windows accent or Slate, Ink, Moss, Clay, Ochre, or Rose); and pick a palette style: Tonal spot, Vibrant, Expressive, Rainbow, Fruit salad, Monochrome, Neutral, or Content. Under Updates, see your version and check for updates. |
+| **Settings** | Click the gear in the title bar. Under Appearance, pick Light, Dark, or System; turn on Pure black for black surfaces in the dark theme; pick a color (your Windows accent or Slate, Ink, Moss, Clay, Ochre, or Rose); and pick a palette style: Tonal spot, Vibrant, Expressive, Rainbow, Fruit salad, Monochrome, Neutral, or Content. Under Updates, check for a new version and choose whether to download and install it automatically. |
 
 ### Keyboard shortcuts
 
@@ -113,7 +113,13 @@ An Obsidian vault can be opened as a folder. Still Notes supports standard Markd
 
 ## Updates
 
-Installed builds check for updates after launch and every four hours, download new stable versions in the background, and install a ready update quietly when you close the app. Open **Settings** from the gear in the title bar to see your version and check now. Updates shows download progress, and a **Restart to update** button appears when an update can be installed; the gear wears a dot until then. Either way, pending notes and settings save first; if that fails, your edits stay open. Failed checks retry with growing delays.
+Open **Settings → Updates** to see your version and the last successful check. **Check daily** is on by default. Still Notes remembers the last check across restarts. You can also check manually at any time.
+
+- By default, a dot on the Settings gear tells you an update is available. Choose **Download**, then **Restart to update**. Closing the app normally leaves the update uninstalled.
+- Turn on **Update automatically** to enable daily checks, download in the background, and install on exit. Turning off **Check daily** also turns off automatic updates.
+- Notes and settings save before installation. If saving fails, your edits stay open. After a restart, Still Notes checks the release signature again before using a cached download. If an installation didn't finish, you can retry manually. Still Notes skips automatic installation of that same file.
+
+The Windows updater checks that the running program, version, folder, and uninstaller match the registered installation. If you open a stale copy, open the installed version or reinstall from GitHub.
 
 Installers are always available from [GitHub Releases](https://github.com/tsunsora/still-notes/releases/latest) without signing in, and running a newer one upgrades in place. Portable builds link to the installer instead of updating themselves. Development and test runs don't contact GitHub unless the optional live-feed check is run.
 
@@ -168,6 +174,7 @@ Run these on Windows after building with test hooks as above. They drive the app
 | `node tests/folders.cjs` | Folder animation, icons, and reduced motion |
 | `node tests/identity.cjs` | Reuse of the existing Still profile |
 | `node tests/update-close.cjs` | Save handshakes before close and restart against a local signed feed, and rejection of wrong-key or wrong-checksum releases |
+| `node tests/update-policy.cjs` | Daily checks, manual downloads, automatic installs, cache verification, and recovery after an interrupted installation |
 | `node tests/unsigned-updates.cjs` | Automatic and manual update checks and their timing |
 | `node tests/search.cjs` | Search: shortcuts, recent notes, matching across notebooks, hidden folders, unsaved edits, opening at the matching line |
 | `node tests/workflows.cjs` | First note, capture drafts, pinning, undo, keyboard navigation and narrow windows |

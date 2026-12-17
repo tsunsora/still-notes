@@ -1,23 +1,21 @@
-# Still Notes 2.2.1
+# Still Notes 2.3.0
 
-## What’s new
+## Choose when to update
 
-- **Home** shows previews and edit times for your six most recent notes. Pin a note from the list or the editor, and browse your folders directly from Home.
-- **Quick capture** keeps a separate draft for each notebook while the app is open. After adding a line, click the note name to jump to it.
-- **Tabs and editing** are easier to use in narrow windows. The down arrow lists every open tab. You can format multiple selected lines at once, undo the edit with `Ctrl+Z`, and press `F1` to see keyboard shortcuts.
+Starting with 2.3.0, Still Notes checks daily and waits for you to choose **Download**. A dot on the Settings gear lets you know when a new version is available. Choose **Restart to update** when you’re ready.
 
-## Fixes
+Prefer automatic updates? Turn on **Settings → Updates → Update automatically**. Still Notes will download updates in the background and install them when you close the app. Turning off **Check daily** also turns off automatic updates. You can still check manually at any time.
 
-- Windows updates now repair existing Start menu and desktop shortcuts that point to an older copy of Still Notes. Shortcuts you removed stay removed.
-- `Alt+Home` takes you back to Home even while a note menu has focus.
-- If a tab switch or reload fails, you can still save the text you were editing. If the last note is too large to open, Still Notes opens Home so you can choose another note.
-- Search ranks an exact title above repeated matches in the body. Coming up can find a valid date after an invalid one on the same line.
-- Home reads only the current notebook. Search still covers all your saved notebooks.
+## More reliable Windows updates
+
+- Still Notes checks that the running copy matches the version and location registered with Windows. This keeps an old or cached copy from starting an update.
+- If an installation fails, Still Notes offers a manual retry and skips automatic retries for that same installer.
+- Still Notes remembers the last successful check across restarts. It verifies a saved download against the signed release before reusing it.
 
 ## Install or upgrade
 
-Open **Settings** and choose **Check for updates**. Once the download finishes, choose **Restart to update** or close Still Notes to install the update. Your notes and preferences stay in place.
+From 2.2.1, open **Settings**, choose **Check for updates**, then **Restart to update** once the download finishes. Your notes and preferences stay in place.
 
-For a new installation or a manual upgrade, download and run **Still-Notes-Setup-2.2.1.exe**. Windows may show an unknown-publisher warning because the installer does not have an Authenticode certificate. Still Notes verifies automatic updates with its own signing key.
+For a new installation or a manual upgrade, download and run **Still-Notes-Setup-2.3.0.exe**. Windows may show an unknown-publisher warning because the installer does not have an Authenticode certificate. Still Notes verifies in-app updates with its own signing key.
 
 The updater uses `latest.yml` and the `.exe.sig` file. You can use `SHA256SUMS.txt` to check a manual download.

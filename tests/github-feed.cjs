@@ -18,18 +18,18 @@ const {UPDATE_FEED,verifyReleaseTrust}=require('../scripts/update-trust.cjs');
   const target=`${github}/download${req.url}`;
   if(req.url.endsWith('.sig')){const sig=await fetch(target);res.writeHead(sig.status);res.end(Buffer.from(await sig.arrayBuffer()));return;}
   if(download){res.writeHead(302,{Location:target});res.end();return;}
-  req.socket.setTimeout(0);// Hold the installer download: reaching it proves the signature verified.
+  res.writeHead(403);res.end();
  });
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  const temp=await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(),'still-feed-'))),root=path.join(temp,'Notes'),data=path.join(temp,'profile');
- await fs.mkdir(root);await fs.mkdir(data);await fs.writeFile(path.join(data,'settings.json'),JSON.stringify({root}));
+ await fs.mkdir(root);await fs.mkdir(data);await fs.writeFile(path.join(data,'settings.json'),JSON.stringify({root,updatePreferences:{daily:true,automatic:download}}));
  let app;
  try{
   app=await launch({STILL_TEST_DATA:data,STILL_TEST_UPDATE_FEED:`http://127.0.0.1:${server.address().port}`,STILL_TEST_UPDATE_KEY:await fs.readFile(path.join(__dirname,'..','src','update-public-key.pem'),'utf8'),STILL_TEST_INSTALL_LOG:path.join(temp,'installation.json')});
   let state;
   for(const deadline=Date.now()+(download?600000:60000);;){
    state=(await app.call('update-state')).value;
-   if(state.status==='current'||state.status==='ready'||(!download&&state.status==='downloading'))break;
+   if(state.status==='current'||state.status==='ready'||(!download&&state.status==='available'))break;
    assert(state.status!=='error',state.message);assert(Date.now()<deadline,'The automatic check did not finish: '+state.status);
    await app.page.waitForTimeout(250);
   }
