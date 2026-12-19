@@ -24,14 +24,20 @@ Var WixUninstallKey
 !include "shortcuts.nsh"
 
 Section
-  StrCpy $INSTDIR "$EXEDIR\Installed"
+  Call StillConfirmSetup
+  ${If} $StillDesktopChoice == ""
+    StrCpy $INSTDIR "$EXEDIR\Installed"
+  ${EndIf}
   SetOutPath "$INSTDIR"
   ; Give the test link the same shell identity as a previous Tauri install.
   ${If} ${FileExists} "$EXEDIR\Programs\Still Notes.lnk"
     !insertmacro SetLnkAppUserModelId "$EXEDIR\Programs\Still Notes.lnk"
   ${EndIf}
   StrCpy $OldMainBinaryName "Still Notes.exe"
-  StrCpy $UpdateMode 1
+  ${GetOptions} $CMDLINE "/UPDATE" $UpdateMode
+  ${IfNot} ${Errors}
+    StrCpy $UpdateMode 1
+  ${EndIf}
   ${GetOptions} $CMDLINE "/NS" $NoShortcutMode
   ${IfNot} ${Errors}
     StrCpy $NoShortcutMode 1

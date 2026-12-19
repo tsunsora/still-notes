@@ -34,11 +34,13 @@
 
 ## Install
 
-1. Download `Still-Notes-Setup-VERSION.exe` from the [latest release](https://github.com/tsunsora/still-notes/releases/latest).
-2. Run it, choose where to install, and launch **Still Notes**.
+1. Download **`Still-Notes-VERSION-Windows.exe`** from the [latest release](https://github.com/tsunsora/still-notes/releases/latest). This file includes everything in the smaller update installer.
+2. Choose an empty folder, decide whether to add a desktop shortcut and open Still Notes afterward, then select **Install**.
 3. Start writing in the **Documents/Still Notes** notebook it creates, or open an existing folder from the notebook button at the top right.
 
-The installer adds Start menu and desktop shortcuts. Automatic updates repair existing Still Notes shortcuts that point to an old copy and leave deleted shortcuts alone. Notes are kept apart from the app, so uninstalling leaves your notes and settings in place. Windows may show an unknown-publisher warning because the installer is not Windows code-signed; automatic updates are verified with a separate release-signing key.
+Setup follows your Windows theme and adds Still Notes to Start. If you already have Still Notes, close it before choosing **Update** or **Repair**. Both actions use the registered folder and preserve your notes and settings. You can cancel during preparation, before setup starts replacing app files.
+
+Automatic updates use the smaller `Still-Notes-Setup-VERSION.exe`. They repair existing Still Notes shortcuts that point to an old copy and leave deleted shortcuts alone. Windows may show an unknown-publisher warning for manual downloads. Still Notes uses a separate release-signing key for automatic updates.
 
 Prefer a portable copy? Follow the [development steps](#development), run `npm run build`, and copy `src-tauri/target/release/Still Notes.exe` anywhere. It is a single file and uses the WebView2 runtime that ships with Windows 11.
 
@@ -141,7 +143,7 @@ Version 2.0 moved Still Notes from Electron to Tauri. Version 1.6.7 and later up
 
 ## Development
 
-Use **Windows**, **Node.js 22**, and stable **Rust** (the versions CI uses). Still Notes is built on **Tauri 2**: a Rust host in [src-tauri](src-tauri) and the web interface in [src](src), with Marked for Markdown, DOMPurify for sanitizing, and Material Color Utilities for theming.
+Use **Windows**, **Node.js 22**, and stable **Rust**. Building the one-window WinUI 3 setup also requires the **.NET 10 SDK** and **7-Zip** in its default location or on PATH. Still Notes uses **Tauri 2** with a Rust host in [src-tauri](src-tauri) and a web interface in [src](src), with Marked for Markdown, DOMPurify for sanitizing, and Material Color Utilities for theming.
 
 ```sh
 git clone https://github.com/tsunsora/still-notes.git
@@ -156,9 +158,11 @@ npm start
 | `npm run build:logo` | Regenerates the light and dark SVGs, 1024px PNGs, and Windows icons for the app and installer |
 | `npm test` | Unit tests: Rust (updater, session state and tabs, note storage, paths, search) plus relative links, search matching, and dates in notes |
 | `npm run test:integration` | All UI and integration checks; first run `npm run build:frontend` and `cargo build --features test-hooks --manifest-path src-tauri/Cargo.toml` |
-| `npm run build` | The app and its installer under `src-tauri/target/release` |
-| `./tests/installer-update.ps1` | After the Windows build, check the installer’s shortcut repair using temporary Start menu and desktop links |
-| `npm run prepare-release` | Copies the installer to `release/` and writes `latest.yml` |
+| `npm run build` | Builds the app in `src-tauri/target/release`, the self-contained setup in `bundle/windows`, and the update package in `bundle/nsis` |
+| `npm run build:setup` | Rebuilds only the WinUI setup from the matching NSIS package |
+| `npm run test:setup` | Checks setup decisions, folder validation, arguments and integrity checks |
+| `./tests/installer-update.ps1` | After the Windows build, tests setup cancellation, shortcut choices and automatic shortcut repair using temporary links |
+| `npm run prepare-release` | Checks that the packages match, copies both to `release/` and writes `latest.yml` for the smaller installer |
 
 <details>
 <summary><b>Individual checks</b></summary>
@@ -191,10 +195,10 @@ Each test opens a real window that takes focus, so don't type while the suite ru
 <summary><b>Publishing a release</b></summary>
 <br>
 
-1. Update the version in `package.json` and `package-lock.json`, and edit [RELEASE-NOTES.md](RELEASE-NOTES.md).
+1. Update the version in `package.json`, `package-lock.json`, `src-tauri/Cargo.toml` and `src-tauri/Cargo.lock`, and edit [RELEASE-NOTES.md](RELEASE-NOTES.md).
 2. Keep `STILL_UPDATE_SIGNING_KEY` set as a repository secret holding the Ed25519 private key that matches [src/update-public-key.pem](src/update-public-key.pem). The private key must stay out of the repository, with a protected backup. For local signing, point `STILL_UPDATE_SIGNING_KEY_FILE` at the private PEM file.
 3. Push a matching `vVERSION` tag. The [release workflow](.github/workflows/release.yml) checks the version, runs unit and integration tests, builds the installer, signs and verifies its update metadata and checksum, and publishes a complete release through a draft. A missing key, an invalid signature, or a checksum mismatch stops publication.
-4. To publish by hand, run `npm run build`, `npm run prepare-release`, then `npm run sign-update` with the release key configured. Upload **all four** files from `release/` together: `Still-Notes-Setup-VERSION.exe`, its `.exe.sig`, `latest.yml`, and `SHA256SUMS.txt`, as a stable release tagged `vVERSION`.
+4. To publish by hand, run `npm run build`, `npm run prepare-release`, then `npm run sign-update` with the release key configured. Run `npm run sign-update -- --verify` before uploading. Include **all five** files for this version in the stable release tagged `vVERSION`. They are `Still-Notes-VERSION-Windows.exe`, `Still-Notes-Setup-VERSION.exe`, its `.exe.sig`, `latest.yml`, and `SHA256SUMS.txt`.
 
 The update feed needs `latest.yml` plus the matching installer signature and checksum. Release signing is always required for automatic updates; both Tauri builds and Electron-era installs verify it. Local builds never publish automatically, and portable development builds don't update.
 

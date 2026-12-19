@@ -25,6 +25,24 @@
 Var StillElectronRemoved
 Var StillHadDesktop
 Var StillHadStartMenu
+Var StillDesktopChoice
+
+; Only the WinUI setup passes /GATE. Wait until prerequisites are ready,
+; then let the window recheck the destination and honor Cancel before we
+; remove an old install or change any files. A lost window fails closed.
+Function StillConfirmSetup
+  ${GetOptions} $CMDLINE "/GATE=" $R0
+  ${IfNot} ${Errors}
+    System::Call 'kernel32::CallNamedPipeW(w "\\.\pipe\$R0", *i 1, i 4, *i .r1, i 4, *i .r2, i 5000) i .r0'
+    ${If} $0 = 0
+    ${OrIf} $2 != 4
+    ${OrIf} $1 < 1
+    ${OrIf} $1 > 2
+      Abort
+    ${EndIf}
+    StrCpy $StillDesktopChoice $1
+  ${EndIf}
+FunctionEnd
 
 ; Stack in: the uninstall key name. Removes the Electron install registered
 ; there, then the key itself.
@@ -101,6 +119,7 @@ Function StillRemoveElectronKey
 FunctionEnd
 
 !macro NSIS_HOOK_PREINSTALL
+  Call StillConfirmSetup
   Push "${STILL_ELECTRON_GUID}"
   Call StillRemoveElectronKey
   Push "{${STILL_ELECTRON_GUID}}"
@@ -158,14 +177,36 @@ FunctionEnd
   ${EndIf}
 !macroend
 
+; The setup window uses /NS to suppress Tauri's default pair of links.
+; Keep custom arguments and icons. Never replace another app's shortcut.
+!macro StillEnsureShortcut link
+  !insertmacro StillRepairShortcut "${link}"
+  ${IfNot} ${FileExists} "${link}"
+    CreateShortcut "${link}" "$INSTDIR\${MAINBINARYNAME}.exe"
+    !insertmacro SetLnkAppUserModelId "${link}"
+  ${EndIf}
+!macroend
+
 !macro NSIS_HOOK_POSTINSTALL
   ${If} $UpdateMode = 1
   ${AndIf} $NoShortcutMode != 1
     !insertmacro StillRepairShortcut "$SMPROGRAMS\${PRODUCTNAME}.lnk"
     !insertmacro StillRepairShortcut "$DESKTOP\${PRODUCTNAME}.lnk"
   ${EndIf}
-  ; Don't add shortcuts the user had removed from the Electron install.
-  ${If} $StillElectronRemoved = 1
+  ${If} $StillDesktopChoice != ""
+    !insertmacro StillEnsureShortcut "$SMPROGRAMS\${PRODUCTNAME}.lnk"
+    ${If} $StillDesktopChoice = 1
+      !insertmacro StillEnsureShortcut "$DESKTOP\${PRODUCTNAME}.lnk"
+    ${ElseIf} ${FileExists} "$DESKTOP\${PRODUCTNAME}.lnk"
+      !insertmacro StillRepairShortcut "$DESKTOP\${PRODUCTNAME}.lnk"
+      !insertmacro IsShortcutTarget "$DESKTOP\${PRODUCTNAME}.lnk" "$INSTDIR\${MAINBINARYNAME}.exe"
+      Pop $0
+      ${If} $0 = 1
+        Delete "$DESKTOP\${PRODUCTNAME}.lnk"
+      ${EndIf}
+    ${EndIf}
+  ${ElseIf} $StillElectronRemoved = 1
+    ; Automatic migration keeps the shortcuts the Electron user chose.
     ${If} $StillHadDesktop = 0
       Delete "$DESKTOP\Still Notes.lnk"
     ${EndIf}

@@ -1,15 +1,15 @@
-# Still Notes 2.3.1
+# Still Notes 2.4.0
 
-## A clearer monochrome icon
+## Windows setup in one window
 
-The folded-paper S keeps its original tilt, with a wider fold and simpler curves. It appears in white in dark mode and dark ink in light mode.
+Download **[Still-Notes-2.4.0-Windows.exe](https://github.com/tsunsora/still-notes/releases/download/v2.4.0/Still-Notes-2.4.0-Windows.exe)** for a manual install or upgrade. You only need this one file.
 
-On Windows, the white S sits on a graphite background so it stays visible on light and dark desktops. The app and installer include 15 icon sizes, from 16 to 256 pixels.
+Setup follows your light or dark Windows theme. Choose a folder for a new installation, decide whether to create a desktop shortcut and open Still Notes afterward, and follow progress in the same window.
 
-## Install or upgrade
+Already installed? Save your notes and close Still Notes. Setup offers **Update** for older versions or **Repair** for 2.4.0. It keeps your existing folder, notes and settings, and repairs shortcuts that point to an old copy.
 
-In Still Notes 2.3.0, open **Settings → Updates** and check for updates. Choose **Download**, then **Restart to update**. If you enabled automatic updates, the update will install when you close the app after the download finishes.
+## In-app updates
 
-For a new installation or a manual upgrade, download and run **Still-Notes-Setup-2.3.1.exe**. Windows may show an unknown-publisher warning because the installer does not have an Authenticode certificate. Still Notes verifies in-app updates with its own signing key.
+Open **Settings → Updates**, check for updates, choose **Download**, then **Restart to update**. If you enabled automatic updates, the download installs on exit. The updater still uses the smaller `Still-Notes-Setup-2.4.0.exe` package and verifies its signature and checksum.
 
-The updater uses `latest.yml` and the `.exe.sig` file. You can use `SHA256SUMS.txt` to check a manual download.
+Windows may show an unknown-publisher warning because the installers do not have Authenticode certificates. You can check either download against `SHA256SUMS.txt`.

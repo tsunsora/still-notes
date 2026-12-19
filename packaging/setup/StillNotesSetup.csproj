@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWinUI>true</UseWinUI>
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <ProjectPriFileName>resources.pri</ProjectPriFileName>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>partial</TrimMode>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <DebugType>embedded</DebugType>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>../../src-tauri/icons/icon.ico</ApplicationIcon>
+    <AssemblyTitle>Still Notes Setup</AssemblyTitle>
+    <Company>Still Notes</Company>
+    <Product>Still Notes</Product>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.2" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.Foundation" Version="2.7.2" />
+    <Content Include="../../src-tauri/icons/icon.ico" Link="StillNotes.ico" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="$(Installer)" Link="StillNotes-NSIS.exe" CopyToOutputDirectory="Always" Condition="'$(Installer)' != ''" />
+    <AssemblyMetadata Include="InstallerHash" Value="$(InstallerHash)" />
+    <AssemblyMetadata Include="AppHash" Value="$(AppHash)" />
+  </ItemGroup>
+  <Target Name="RequireInstaller" BeforeTargets="PrepareForBuild">
+    <Error Condition="!Exists('$(Installer)') Or '$(InstallerHash)' == '' Or '$(AppHash)' == ''"
+           Text="Use npm run build to package Still Notes with the Windows installer." />
+  </Target>
+</Project>

@@ -80,6 +80,17 @@ try {
     Invoke-TestUpdate
     if (Test-Path -LiteralPath $start) { throw 'Recreated a removed Start shortcut.' }
     Write-Output 'PASS: Windows update repairs stale links, preserves arguments, unrelated targets, missing shortcuts and /NS.'
+
+    Remove-Item -LiteralPath $desktop
+    dotnet run --project "$PSScriptRoot\..\packaging\setup-tests" -c Release -- $dir
+    if ($LASTEXITCODE -ne 0) { throw 'Windows setup checks failed.' }
+    $testExe = Join-Path $dir 'Test folder with spaces\Still Notes.exe'
+    foreach ($link in @($start, $desktop)) {
+        if ($shell.CreateShortcut($link).TargetPath -ne $testExe) { throw "Incorrect setup shortcut at $link" }
+    }
+    if ($programs.ParseName('Still Notes.lnk').ExtendedProperty('System.AppUserModel.ID') -ne 'com.still.notes') {
+        throw 'The setup window created a Start shortcut without an app identity.'
+    }
 } finally {
     $resolved = (Resolve-Path -LiteralPath $dir).Path
     if ($resolved -eq $dir -and (Split-Path -Parent $resolved) -eq $root -and (Split-Path -Leaf $resolved) -match '^shortcut-test-[a-f0-9]{32}$') {

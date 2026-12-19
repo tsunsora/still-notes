@@ -25,6 +25,7 @@
     "copyright": "MIT License",
     "shortDescription": "A quiet space for Markdown notes",
     "windows": {
+      "allowDowngrades": false,
       "webviewInstallMode": { "type": "downloadBootstrapper", "silent": true },
       "nsis": {
         "installMode": "currentUser",

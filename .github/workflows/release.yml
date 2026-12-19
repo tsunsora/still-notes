@@ -22,6 +22,9 @@ jobs:
           node-version: '22'
           cache: npm
       - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
@@ -63,6 +66,7 @@ jobs:
           $version = node -p "require('./package.json').version"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $installer = "release/Still-Notes-Setup-$version.exe"
-          gh release create "$env:GITHUB_REF_NAME" "$installer" "${installer}.sig" "release/latest.yml" "release/SHA256SUMS.txt" --verify-tag --draft --title "Still Notes $version" --notes-file RELEASE-NOTES.md
+          $setup = "release/Still-Notes-$version-Windows.exe"
+          gh release create "$env:GITHUB_REF_NAME" "$setup" "$installer" "${installer}.sig" "release/latest.yml" "release/SHA256SUMS.txt" --verify-tag --draft --title "Still Notes $version" --notes-file RELEASE-NOTES.md
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           gh release edit "$env:GITHUB_REF_NAME" --draft=false --latest
