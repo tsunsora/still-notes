@@ -82,6 +82,26 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
   await page.keyboard.press('Control+p');await page.locator('#search-dialog[open]').waitFor();await page.keyboard.press('Escape');
   await page.keyboard.press('Control+Shift+F');await page.locator('#search-dialog[open]').waitFor();await page.keyboard.press('Escape');
 
+  // A burst of input should only activate the last query, even with Enter
+  // pressed before a background scan completes.
+  await fs.writeFile(path.join(b,'Archive.md'),'Maps and trails.\n'.repeat(10000)+'rareword summit');
+  await open();
+  await page.waitForFunction(()=>document.querySelectorAll('#search-results .search-note').length===4);
+  const typeBurst=()=>page.evaluate(()=>{
+   const input=document.querySelector('#search-input');
+   for(const q of ['crane','lighthouse','rareword']){
+    input.value=q;input.dispatchEvent(new Event('input',{bubbles:true}));
+   }
+   return document.querySelector('#search-results').inert;
+  });
+  assert.equal(await typeBurst(),true,'Old matches must be inert while filtering');
+  await page.waitForFunction(()=>!document.querySelector('#search-results').inert);
+  assert.equal(await options().first().locator('.search-title').textContent(),'Archive');
+  await search('');
+  assert.equal(await options().count(),4);
+  assert.equal(await typeBurst(),true,'Background search remains available after the first scan');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(()=>document.querySelector('#note-title').value==='Archive');
   assert.deepEqual(errors,[]);
   await app.close();
   console.log('PASS: search opens from the title bar and Ctrl+K/P/Shift+F, lists recent notes, matches titles, folders, text and link addresses across notebooks, skips hidden folders, includes unsaved edits, opens notes at the matching line in Write and Read, and restores focus.');

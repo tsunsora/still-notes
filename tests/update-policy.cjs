@@ -35,8 +35,30 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
   assert.equal((await toggle('automatic',true)).daily,true);
   assert.equal((await toggle('daily',false)).automatic,false);
   assert.equal((await call('check-updates')).status,'available');
-  await toggle('automatic',true);
-  await app.page.locator('#app-update[data-status=ready]').waitFor();
+  // A small update can finish while Settings is still waiting for its preference
+  // snapshot. Hold that response until the real host has announced "ready".
+  feed.holdAt(.35);
+  const page=app.page;
+  await page.evaluate(()=>{
+   const original=window.fetch;
+   window.fetch=async function(url,init,...rest){
+    const response=original.call(this,url,init,...rest);
+    if(String(url).endsWith('/call')&&typeof init?.body==='string'&&JSON.parse(init.body).name==='update-state'){
+     window.fetch=original;
+     const snapshot=await response;
+     await new Promise(resolve=>{window.releaseSnapshot=resolve;});
+     return snapshot;
+    }
+    return response;
+   };
+  });
+  await page.locator('#update-automatic').check();
+  await page.waitForFunction(()=>!!window.releaseSnapshot,null,{timeout:5000});
+  feed.release();
+  await page.locator('#app-update[data-status=ready]').waitFor();
+  await page.evaluate(()=>window.releaseSnapshot());
+  await page.waitForFunction(()=>!document.querySelector('#update-automatic').disabled);
+  assert.equal(await page.locator('#app-update').getAttribute('data-status'),'ready','A slow settings response must not overwrite a completed download');
   assert.equal(feed.checks(),1,'Enabling automatic downloads uses the fresh signed offer');
   assert.equal((await toggle('daily',false)).automatic,false);
   await close();await noInstall();

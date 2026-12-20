@@ -78,12 +78,15 @@ Choose **New note** to create a Markdown file. **Browse notes** opens the folder
 | Shortcut | Action |
 | --- | --- |
 | `F1` | Show keyboard shortcuts |
+| `F6` | Move between the notes list and the document or Home |
+| Arrow keys | Navigate notes and expand or collapse folders in the list |
+| `Shift+F10` | Open options for the focused note or folder |
 | `Esc` | Leave the editor or dismiss a dialog |
 | `Ctrl+K` | Search notes and links |
 | `Ctrl+N` | New note |
 | `Ctrl+Shift+N` | New folder |
 | `Ctrl+S` | Save now |
-| `Ctrl+B` / `Ctrl+I` | Bold / italic |
+| `Ctrl+B` / `Ctrl+I` | Bold / italic while writing in the editor |
 | `Ctrl+E` | Switch Write / Read |
 | `Ctrl+Tab` / `Ctrl+Shift+Tab` | Next / previous tab |
 | `Ctrl+W` | Close tab |

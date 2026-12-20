@@ -2,6 +2,14 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const load=()=>import('../src/search.mjs');
 
+test('reusing parsed lines preserves links, snippets and ordering',async()=>{
+ const {search}=await load(),lineCache=new Map();
+ for(const term of ['palworld','digimon','tcg deck','paldb.cc','cloudflare','missing']){
+  assert.deepEqual(search(books,term,{lineCache}),search(books,term));
+ }
+ assert.ok(lineCache.size>0);
+});
+
 const books=[
  {root:'C:\\Notes\\main',name:'main',current:true,icons:{'vg websites\\palworld.md':'globe'},notes:[
   {path:'vg websites\\palworld.md',name:'palworld',modified:3,text:'<https://paldb.cc/en/>\n<https://palworld.gg/breeding-calculator>'},

@@ -63,7 +63,18 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
   assert.equal(await fs.readFile(path.join(root,'Field journal.md'),'utf8'),'oak\npine');
   await page.keyboard.press('Escape');await focused('edit-mode');
   await page.keyboard.press('Control+e');await $('#preview').waitFor();
+  // Formatting must never insert (and autosave) placeholder text from another surface.
+  await page.keyboard.press('Control+i');
+  await page.keyboard.press('F6');await page.waitForFunction(()=>document.activeElement.matches('.tree-open'));
+  await page.keyboard.press('Control+b');await page.keyboard.press('Control+i');
+  assert(await $('#preview').isVisible());
+  await page.keyboard.press('Control+s');
+  assert.equal(await fs.readFile(path.join(root,'Field journal.md'),'utf8'),'oak\npine');
+  await $('#browse-toggle').click();
   await page.keyboard.press('Control+e');await focused('editor');
+  await $('#note-title').focus();await page.keyboard.press('Control+b');
+  assert.equal(await $('#editor').inputValue(),'oak\npine');
+  await $('#editor').focus();
   await page.keyboard.press('F1');await $('#shortcuts').waitFor();await page.keyboard.press('Escape');await focused('editor');
   await $('#note-pin').click();await $('#note-pin[aria-pressed=true]').waitFor();
   await $('#home-tab').click();await $('#home-pinned .home-row').waitFor();

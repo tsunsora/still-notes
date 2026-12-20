@@ -614,7 +614,7 @@ fn dispatch(shared: &Arc<Shared>, name: &str, args: &[Value]) -> Result<Value> {
             if root.as_os_str().is_empty() {
                 return Ok(json!([]));
             }
-            return Ok(Value::Array(search::collect(&root, &mut search::Budget::default())));
+            return Ok(Value::Array(search::collect_home(&root, arg(args, 0))));
         }
         "search-index" => {
             // Read the list under the lock, then the files without it.

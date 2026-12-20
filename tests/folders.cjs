@@ -31,7 +31,11 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
   }
   // Waits for the disclosure animation to finish instead of guessing its duration under load.
   const settled=async()=>{let last=-1;for(let i=0;i<60;i++){const h=(await group.boundingBox()).height;if(h===last)return h;last=h;await page.waitForTimeout(80);}throw Error('The folder animation did not settle.');};
+  assert.equal(await group.locator('.tree-row').count(),0,'Closed folders start unmounted');
+  await button.focus();await page.keyboard.press('Shift+F10');await page.locator('#context').waitFor();
+  await page.keyboard.press('Escape');assert(await button.evaluate(b=>b===document.activeElement));
   await button.click();assert.equal(await button.getAttribute('aria-expanded'),'true');
+  assert.equal(await page.locator('#tree button[tabindex="0"]').count(),1);
   assert.notEqual(await chevron.evaluate(el=>getComputedStyle(el).transform),closedDirection);
   const full=await settled();assert(full>50);assert.equal(await opacity('.folder-open-icon'),'1');assert.equal(await opacity('.folder-closed-icon'),'0');
   if(process.env.STILL_SCREENSHOTS)await page.screenshot({path:path.join(process.env.STILL_SCREENSHOTS,'still-folders-open.png')});
@@ -39,6 +43,7 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
   assert.equal(await group.evaluate(el=>el.inert),true);
   await button.click();assert.equal(Math.round(await settled()),Math.round(full));assert.equal(await group.evaluate(el=>el.inert),false);
   await button.click();assert.equal(await settled(),0);assert.equal(await opacity('.folder-closed-icon'),'1');
+  assert.equal(await group.locator('.tree-row').count(),0,'Settled collapse releases the subtree');
   await button.click();await page.waitForTimeout(65);const opening=(await group.boundingBox()).height;assert(opening>0&&opening<full,'Opening should animate instead of snapping');await settled();
   await page.getByRole('button',{name:'Nested',exact:true}).click();await page.waitForTimeout(300);await page.getByRole('button',{name:'Deep',exact:true}).click();await page.waitForFunction(()=>document.querySelector('#note-title').value==='Deep');
   assert.equal(await opacity('.folder-open-icon'),'1','Re-rendering must preserve the open icon');

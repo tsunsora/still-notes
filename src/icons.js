@@ -2,3 +2,4 @@ export const icons={"pin":"<svg class=\"material-icon\" aria-hidden=\"true\" fil
 export const iconCatalog=["note","folder","book","star","heart","work","home","idea","flag","calendar","game","music","image","science","travel","coffee","person","label","archive","terminal","globe","palette","school","checkmark","bolt","bookmark","lock","cloud"];
 import {folderIcons} from './folder-icons.js';
 Object.assign(icons,folderIcons);
+icons.note='<svg class="paper-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M6.5 3h7.8L20 8.7v10.1a2.2 2.2 0 0 1-2.2 2.2H6.5a2.2 2.2 0 0 1-2.2-2.2V5.2A2.2 2.2 0 0 1 6.5 3Z"/><path d="M14 3.5v4A1.5 1.5 0 0 0 15.5 9h4M8.3 12.2h7.4m-7.4 3.7h5.1"/></svg>';

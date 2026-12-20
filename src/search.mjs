@@ -49,7 +49,7 @@ function folderOf(path){const i=path.lastIndexOf('\\');return i<0?'':path.slice(
 
 // notebooks: [{root,name,current,icons,notes:[{path,name,text,modified}]}]
 // Returns [{root,notebook,path,name,folder,icon,current,modified,lines:[{line,text,links}]}].
-export function search(notebooks,query,{limit=40,linesPerNote=3,recent=8}={}){
+export function search(notebooks,query,{limit=40,linesPerNote=3,recent=8,lineCache}={}){
  const tokens=tokenize(query),phrase=tokens.join(' ');
  const items=[];
  for(const book of notebooks||[])for(const note of book.notes||[]){
@@ -78,9 +78,14 @@ export function search(notebooks,query,{limit=40,linesPerNote=3,recent=8}={}){
     const raw=text.slice(start,end<0?text.length:end).trimEnd();
     start=end<0?text.length:end+1;
     if(!raw)continue;
-    const plain=plainLine(raw)||raw.trim(),links=raw.includes('://')?linksIn(raw):[];
-    // Match what the line shows and where its links go.
-    if(!all(normalize(links.length?plain+' '+links.join(' '):plain),needed))continue;
+    let parsed=lineCache?.get(raw);
+    if(!parsed){
+     const plain=plainLine(raw)||raw.trim(),links=raw.includes('://')?linksIn(raw):[];
+     parsed={plain,links,match:normalize(links.length?plain+' '+links.join(' '):plain)};
+     if(lineCache&&lineCache.size<50000&&raw.length<=512)lineCache.set(raw,parsed);
+    }
+    if(!all(parsed.match,needed))continue;
+    const {plain,links}=parsed;
     score=Math.max(score,rest.length<tokens.length?25:20);
     if(lines.length<linesPerNote)lines.push({line:i,text:excerpt(plain,tokens),links});
     if(lines.length>=linesPerNote)break;

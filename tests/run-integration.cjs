@@ -3,7 +3,7 @@
 const {spawn,spawnSync}=require('node:child_process');
 const path=require('node:path'),fs=require('node:fs');
 const {exe}=require('./tauri-app.cjs');
-const tests=['regressions.cjs','ui.cjs','session.cjs','repositories.cjs','folders.cjs','identity.cjs','update-close.cjs','update-policy.cjs','unsigned-updates.cjs','appearance.cjs','search.cjs','home.cjs','workflows.cjs',...(process.env.STILL_EXE?['github-feed.cjs']:[])];
+const tests=['regressions.cjs','ui.cjs','session.cjs','repositories.cjs','folders.cjs','identity.cjs','update-close.cjs','update-policy.cjs','unsigned-updates.cjs','appearance.cjs','search.cjs','home.cjs','workflows.cjs','layout.cjs',...(process.env.STILL_EXE?['github-feed.cjs']:[])];
 // A timeout must never close an unrelated Still Notes window, even when
 // STILL_EXE points to a build with the same filename as the installed app.
 function run(test){

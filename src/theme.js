@@ -75,7 +75,7 @@ export function isDark(value=appearance){return value.mode==='system'?darkQuery.
 const varNames=roles.map(role=>'--md-sys-color-'+kebab(role));
 for(const name of varNames){try{CSS.registerProperty({name,syntax:'<color>',inherits:true,initialValue:'#000000'});}catch{}}
 let animate=false;
-const fade=varNames.map(n=>`${n} 300ms cubic-bezier(.2,0,0,1)`).join(',');
+const fade=varNames.map(n=>`${n} 220ms cubic-bezier(.2,0,0,1)`).join(',');
 function write(vars,dark){
  const root=document.documentElement;
  root.style.transition=animate?fade:'none';

@@ -49,6 +49,7 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
   await page.locator('#app-update').click();
   await page.getByRole('button',{name:`Still Notes ${versionLabel} · Downloading update · 37%`,exact:true}).waitFor();assert.equal(await page.locator('#app-update').isDisabled(),true);
   assert.equal(await page.locator('#update-label').textContent(),'37%');
+  assert(await page.locator('#update-label').isVisible(),'The percentage stays visible beside the progress ring');
   feed.release();
   await page.getByRole('button',{name:`Still Notes ${versionLabel} · Restart to update`,exact:true}).waitFor();
   assert.equal(await page.locator('#update-label').textContent(),'Restart to update');

@@ -38,6 +38,9 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
   assert.equal(await page.locator('#pinned-empty').isVisible(),true);
   assert.equal(await page.locator('#home-recent .home-row').count(),3);
 
+  // A warm visit must pick up files changed outside the editor.
+  await fs.writeFile(path.join(root,'Plain.md'),'Updated while reading another note');
+
   // Choosing a dated line opens its note at that line.
   await page.locator('#home-upcoming .home-row').nth(1).click();
   await page.waitForFunction(()=>document.querySelector('#note-title').value==='Subscriptions');
@@ -49,6 +52,7 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
   await page.getByRole('menuitem',{name:'Pin to Home'}).click();
   await page.keyboard.press('Alt+Home');await page.locator('#home').waitFor();
   await page.locator('#home-pinned .home-row').first().waitFor();
+  await page.locator('#home-recent .home-secondary').filter({hasText:'Updated while reading another note'}).waitFor();
   assert.deepEqual(await page.locator('#home-pinned .home-primary').allTextContents(),['Subscriptions']);
   assert.deepEqual(await page.locator('#capture-target option').allTextContents(),['Inbox','Subscriptions']);
 

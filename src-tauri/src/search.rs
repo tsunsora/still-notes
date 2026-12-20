@@ -29,11 +29,19 @@ impl Default for Budget {
 /// are skipped, so recovery copies and hidden settings folders never appear.
 pub fn collect(root: &Path, budget: &mut Budget) -> Vec<Value> {
     let mut notes = Vec::new();
-    walk(root, "", 0, budget, &mut notes);
+    walk(root, "", 0, budget, &mut notes, None);
     notes
 }
 
-fn walk(dir: &Path, rel: &str, depth: usize, budget: &mut Budget, notes: &mut Vec<Value>) {
+/// Home keeps derived summaries in the window. Always enumerate current files,
+/// but skip reading and transferring bodies whose summaries are still valid.
+pub fn collect_home(root: &Path, known: &Value) -> Vec<Value> {
+    let mut notes = Vec::new();
+    walk(root, "", 0, &mut Budget::default(), &mut notes, Some(known));
+    notes
+}
+
+fn walk(dir: &Path, rel: &str, depth: usize, budget: &mut Budget, notes: &mut Vec<Value>, known: Option<&Value>) {
     if depth > 32 {
         return;
     }
@@ -49,21 +57,33 @@ fn walk(dir: &Path, rel: &str, depth: usize, budget: &mut Budget, notes: &mut Ve
         }
         let path = join(&[rel, &name]);
         if kind.is_dir() {
-            walk(&entry.path(), &path, depth + 1, budget, notes);
+            walk(&entry.path(), &path, depth + 1, budget, notes, known);
         } else if kind.is_file() && ends_with_md(&name) {
             let metadata = entry.metadata().ok();
             let size = metadata.as_ref().map_or(0, |m| m.len());
-            let modified = metadata
+            let timestamp = metadata
                 .and_then(|m| m.modified().ok())
-                .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-                .map_or(0, |d| d.as_millis() as u64);
-            let text = if size <= MAX_FILE && size <= budget.bytes {
-                read_text(&RealIo, &entry.path()).ok().inspect(|_| budget.bytes -= size)
-            } else {
-                None
-            };
+                .and_then(|t| t.duration_since(UNIX_EPOCH).ok());
+            let modified = timestamp.map_or(0, |d| d.as_millis() as u64);
+            let mut note = json!({"path": path, "name": &name[..name.len() - 3], "text": null, "modified": modified});
+            if size <= MAX_FILE && size <= budget.bytes {
+                // Keep sub-millisecond precision without passing a large integer through JS.
+                let version = known.and(timestamp).map(|d| format!("{}-{size}", d.as_nanos()));
+                let cached = version.is_some() && known.and_then(|v| v.get(&path)).and_then(Value::as_str) == version.as_deref();
+                if cached {
+                    note["unchanged"] = Value::Bool(true);
+                } else if let Ok(text) = read_text(&RealIo, &entry.path()) {
+                    note["text"] = Value::String(text);
+                }
+                if cached || !note["text"].is_null() {
+                    budget.bytes -= size;
+                    if let Some(version) = version {
+                        note["version"] = Value::String(version);
+                    }
+                }
+            }
             budget.notes -= 1;
-            notes.push(json!({"path": path, "name": &name[..name.len() - 3], "text": text, "modified": modified}));
+            notes.push(note);
         }
     }
 }
@@ -111,6 +131,23 @@ mod tests {
         let notes = collect(root, &mut Budget { notes: 20, bytes: 2 });
         assert!(notes.iter().all(|n| n["text"].is_null()));
         assert_eq!(collect(root, &mut Budget { notes: 1, bytes: 1000 }).len(), 1);
+    }
+
+    #[test]
+    fn home_skips_only_unchanged_files_and_search_still_reads_them() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("Test.md");
+        fs::write(&path, "today").unwrap();
+        let first = collect_home(dir.path(), &Value::Null);
+        let known = json!({"Test.md": first[0]["version"]});
+        let second = collect_home(dir.path(), &known);
+        assert_eq!(second[0]["unchanged"], true);
+        assert!(second[0]["text"].is_null());
+        assert_eq!(collect(dir.path(), &mut Budget::default())[0]["text"], "today");
+        fs::write(&path, "tomorrow").unwrap();
+        assert_eq!(collect_home(dir.path(), &known)[0]["text"], "tomorrow");
+        fs::remove_file(path).unwrap();
+        assert!(collect_home(dir.path(), &known).is_empty());
     }
 
     #[test]
