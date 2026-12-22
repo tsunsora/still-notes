@@ -23,7 +23,7 @@ pub fn read_text(io: &dyn Io, path: &Path) -> io::Result<String> {
 }
 
 fn conflict() -> String {
-    "This note changed in another app. Your edits are kept here. Copy them, then reopen the note to load the latest version. Previous disk revisions are preserved in the note folder’s .still-recovery directory.".into()
+    "This note changed in another app. Your edits are kept here. Previous disk revisions are preserved in the note folder’s .still-recovery directory.".into()
 }
 
 /// Filesystem operations, overridable in tests to simulate races.

@@ -67,7 +67,8 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
   await page.waitForFunction(()=>!document.querySelector('#settings-dialog').open&&!document.body.inert,null,{timeout:5000});
   assert.equal(await page.locator('#editor').inputValue(),'Keep my unsaved edit');
   await page.locator('#close').click();
-  await page.waitForFunction(()=>!document.body.inert);
+  await page.locator('#modal').getByRole('button',{name:'Keep editing'}).click();
+  await page.locator('#modal').waitFor({state:'hidden'});await page.waitForFunction(()=>!document.body.inert);
   assert.equal(await page.locator('#editor').inputValue(),'Keep my unsaved edit');
   assert.equal(await fs.readFile(note,'utf8'),'External edit');
   await fs.writeFile(note,'');

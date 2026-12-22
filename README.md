@@ -66,8 +66,8 @@ Choose **New note** to create a Markdown file. **Browse notes** opens the folder
 | **Create** | Choose **New note** on Home or **+** beside your open tabs. The notes list also has buttons to create a note or folder. `Ctrl+N` and `Ctrl+Shift+N` use the selected folder; click **Notes** above the tree to return to the top level. Names starting with a dot are rejected, since those would be hidden. |
 | **Rename or move** | Edit a note's title, or use its three-dot menu. Deleting sends a note or folder to the Recycle Bin. |
 | **Search** | Press `Ctrl+K` (or `Ctrl+P`, `Ctrl+Shift+F`), or click **Search** in the title bar. Type any words, in any order: notes match by title, folder, notebook, text, and link addresses, across every saved notebook. Matching lines are listed under each note; `Enter` opens the note at that line, and `Shift+Enter` or the arrow button opens the line's link in your browser. With nothing typed, it lists recently changed notes. |
-| **Write** | Select text and click a formatting button. Lists apply to every selected line. Use `Ctrl+Z` to undo. The footer shows the word count and save status. |
-| **Read** | Switch from **Write** to **Read** to preview. External links open in your browser; relative links such as `./Note.md` and `../Note.md` open notes in the notebook. HTTPS images load when you're online. |
+| **Write** | Select text and click a formatting button. Lists apply to every selected line. `Enter` continues a list or quote, and pressing it on an empty item ends the list. `Tab` and `Shift+Tab` nest items and bring them back. Use `Ctrl+Z` to undo. The footer shows the word count and save status. |
+| **Read** | Switch from **Write** to **Read** to preview. External links open in your browser; relative links such as `./Note.md` and `../Note.md` open notes in the notebook. Click a checkbox to tick the task in the file. Images stored in the notebook appear, such as `![Plan](images/plan.png)`, and HTTPS images load when you're online. In a wide window, headings are listed beside the page in both views. A first heading that repeats the note's title is hidden here. |
 | **Reorganize** | Drag onto the middle of a folder to move inside it, between rows to reorder, or onto **Notes** to move to the top level. |
 | **Import** | Drag Markdown files from Explorer onto a folder to import copies. The originals stay where they are. |
 | **Customize** | Use **Change icon** on a note; the first icon resets it. Folder icons are fixed. Drag the notes list's edge to resize it, and double-click to reset. |
@@ -86,6 +86,7 @@ Choose **New note** to create a Markdown file. **Browse notes** opens the folder
 | `Ctrl+N` | New note |
 | `Ctrl+Shift+N` | New folder |
 | `Ctrl+S` | Save now |
+| `F5` | Refresh the notes list and the open note |
 | `Ctrl+B` / `Ctrl+I` | Bold / italic while writing in the editor |
 | `Ctrl+E` | Switch Write / Read |
 | `Ctrl+Tab` / `Ctrl+Shift+Tab` | Next / previous tab |
@@ -106,7 +107,8 @@ Still Notes remembers the window's size, position, and maximized state, and move
 ## Your files stay safe
 
 - **Save status.** A dot beside Write/Read means a save is in progress; if one fails, **Not saved** appears instead. **Refresh** reloads the tree and the open note.
-- **No silent overwrites.** If another app changes a note, Still Notes won't overwrite it. Copy any unsaved text you want to keep, then choose **Reload from disk** from the note menu.
+- **No silent overwrites.** If another app changes a note, Still Notes won't overwrite it. A bar above the note lets you **Compare** both versions, **Load theirs**, or **Save mine as a copy** beside it. If you close the window first, Still Notes asks whether to save a copy, discard the edits or keep editing.
+- **Your file format stays put.** Windows or Unix line endings and byte order marks are kept when you edit. A note that isn't UTF-8 opens read-only, since saving it would damage characters the app can't read.
 - **Recovery copies.** Every save keeps the previous version in a `.still-recovery` folder beside the note, including edits made through a file handle another editor held open. If a save is interrupted while the note is missing, the next scan restores it. Copies are kept until you delete them and can grow over time. To recover one, move it to another folder and rename `.bak` to `.md`.
 - **One window.** Launching again brings the existing window forward instead of opening a second copy on the same profile. While a note loads, its title and text are briefly read-only.
 

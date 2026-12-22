@@ -6,7 +6,7 @@
 use crate::paths::{ends_with_md, join};
 use crate::storage::{read_text, RealIo};
 use serde_json::{json, Value};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
 /// Notes larger than this are found by title only.
@@ -28,20 +28,60 @@ impl Default for Budget {
 /// allows. Follows the sidebar's rules: names starting with a dot and links
 /// are skipped, so recovery copies and hidden settings folders never appear.
 pub fn collect(root: &Path, budget: &mut Budget) -> Vec<Value> {
-    let mut notes = Vec::new();
-    walk(root, "", 0, budget, &mut notes, None);
-    notes
+    let mut found = Vec::new();
+    walk(root, "", 0, budget, &mut found, None);
+    read_all(found)
 }
 
 /// Home keeps derived summaries in the window. Always enumerate current files,
 /// but skip reading and transferring bodies whose summaries are still valid.
 pub fn collect_home(root: &Path, known: &Value) -> Vec<Value> {
-    let mut notes = Vec::new();
-    walk(root, "", 0, &mut Budget::default(), &mut notes, Some(known));
-    notes
+    let mut found = Vec::new();
+    walk(root, "", 0, &mut Budget::default(), &mut found, Some(known));
+    read_all(found)
 }
 
-fn walk(dir: &Path, rel: &str, depth: usize, budget: &mut Budget, notes: &mut Vec<Value>, known: Option<&Value>) {
+/// A listed note, and the file to read when its text is wanted.
+struct Found {
+    note: Value,
+    file: Option<PathBuf>,
+}
+
+fn read_note(found: Found) -> Value {
+    let mut note = found.note;
+    if let Some(file) = found.file {
+        match read_text(&RealIo, &file) {
+            Ok(text) => note["text"] = Value::String(text),
+            // Without text there is no summary to reuse, so try again next time.
+            Err(_) => {
+                note.as_object_mut().unwrap().remove("version");
+            }
+        }
+    }
+    note
+}
+
+/// Opening thousands of small files is mostly waiting, so share it among a few threads.
+fn read_all(found: Vec<Found>) -> Vec<Value> {
+    let pending = found.iter().filter(|f| f.file.is_some()).count();
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get()).min(8);
+    if pending < 64 || threads < 2 {
+        return found.into_iter().map(read_note).collect();
+    }
+    let size = found.len().div_ceil(threads);
+    let mut rest = found.into_iter();
+    std::thread::scope(|scope| {
+        let workers: Vec<_> = (0..threads)
+            .map(|_| {
+                let part: Vec<Found> = rest.by_ref().take(size).collect();
+                scope.spawn(move || part.into_iter().map(read_note).collect::<Vec<_>>())
+            })
+            .collect();
+        workers.into_iter().flat_map(|w| w.join().unwrap_or_default()).collect()
+    })
+}
+
+fn walk(dir: &Path, rel: &str, depth: usize, budget: &mut Budget, notes: &mut Vec<Found>, known: Option<&Value>) {
     if depth > 32 {
         return;
     }
@@ -66,24 +106,22 @@ fn walk(dir: &Path, rel: &str, depth: usize, budget: &mut Budget, notes: &mut Ve
                 .and_then(|t| t.duration_since(UNIX_EPOCH).ok());
             let modified = timestamp.map_or(0, |d| d.as_millis() as u64);
             let mut note = json!({"path": path, "name": &name[..name.len() - 3], "text": null, "modified": modified});
+            let mut file = None;
             if size <= MAX_FILE && size <= budget.bytes {
+                budget.bytes -= size;
                 // Keep sub-millisecond precision without passing a large integer through JS.
                 let version = known.and(timestamp).map(|d| format!("{}-{size}", d.as_nanos()));
-                let cached = version.is_some() && known.and_then(|v| v.get(&path)).and_then(Value::as_str) == version.as_deref();
-                if cached {
+                if version.is_some() && known.and_then(|v| v.get(&path)).and_then(Value::as_str) == version.as_deref() {
                     note["unchanged"] = Value::Bool(true);
-                } else if let Ok(text) = read_text(&RealIo, &entry.path()) {
-                    note["text"] = Value::String(text);
+                } else {
+                    file = Some(entry.path());
                 }
-                if cached || !note["text"].is_null() {
-                    budget.bytes -= size;
-                    if let Some(version) = version {
-                        note["version"] = Value::String(version);
-                    }
+                if let Some(version) = version {
+                    note["version"] = Value::String(version);
                 }
             }
             budget.notes -= 1;
-            notes.push(note);
+            notes.push(Found { note, file });
         }
     }
 }
@@ -148,6 +186,19 @@ mod tests {
         assert_eq!(collect_home(dir.path(), &known)[0]["text"], "tomorrow");
         fs::remove_file(path).unwrap();
         assert!(collect_home(dir.path(), &known).is_empty());
+    }
+
+    #[test]
+    fn many_notes_keep_their_order_and_text() {
+        let dir = tempfile::tempdir().unwrap();
+        for i in 0..150 {
+            fs::write(dir.path().join(format!("{i}.md")), format!("text {i}")).unwrap();
+        }
+        let notes = collect(dir.path(), &mut Budget::default());
+        assert_eq!(notes.len(), 150);
+        for note in notes {
+            assert_eq!(note["text"], format!("text {}", note["name"].as_str().unwrap()));
+        }
     }
 
     #[test]

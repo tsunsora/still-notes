@@ -23,6 +23,20 @@ test('skips invalid dates and prefers the first valid explicit year on a line',a
  assert.equal(ymd(dateIn('Dec 10 or Dec 12 2027 or Dec 13 2028',today)?.date),'2027-12-12');
 });
 
+test('a date without a year can cross New Year or wait for a leap day',async()=>{
+ const {dateIn,relativeDay}=await load,january=new Date(2027,0,2);
+ assert.equal(ymd(dateIn('Dec 30 - Send thanks',january)?.date),'2026-12-30');
+ assert.equal(relativeDay(dateIn('Dec 30',january).date,january),'3 days ago');
+ assert.equal(ymd(dateIn('Dec 5',january)?.date),'2027-12-5');
+ assert.equal(ymd(dateIn('Feb 29 - Leap day',today)?.date),'2028-2-29');
+});
+
+test('titles drop the word that led into the date',async()=>{
+ const {upcoming}=await load;
+ const cases={'Dentist on Dec 29th at 10':'Dentist at 10','Start seeds indoors on March 2nd.':'Start seeds indoors.','Call Sam on March 12 about lunch':'Call Sam about lunch'};
+ for(const [text,title] of Object.entries(cases))assert.equal(upcoming([{path:'A.md',name:'A',text}],{today}).items[0].title,title);
+});
+
 test('ignores lookalikes',async()=>{
  const {dateIn}=await load;
  for(const line of ['we may 3 people','https://example.com/2027/01/03/post','Feb 30 2027','version 1.2.3'])

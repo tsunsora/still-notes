@@ -35,6 +35,17 @@ fn unique_paths(value: Option<&Value>, limit: usize) -> Vec<String> {
         .collect()
 }
 
+fn view_state(note: &Value) -> Value {
+    let direction = note["selectionDirection"].as_str().filter(|s| matches!(*s, "forward" | "backward")).unwrap_or("none");
+    json!({
+        "path": string(&note["path"]),
+        "scroll": number(&note["scroll"]),
+        "selectionStart": number(&note["selectionStart"]),
+        "selectionEnd": number(&note["selectionEnd"]),
+        "selectionDirection": direction,
+    })
+}
+
 pub fn normalize_workspace_state(value: &Value) -> Option<Value> {
     let object = value.as_object()?;
     let empty = json!({});
@@ -43,20 +54,25 @@ pub fn normalize_workspace_state(value: &Value) -> Option<Value> {
     let tabs = unique_paths(object.get("tabs"), MAX_TABS);
     let view = string(object.get("view").unwrap_or(&Value::Null));
     let view = if view == HOME || tabs.contains(&view) { view } else if view.is_empty() && tabs.is_empty() { String::new() } else { HOME.to_string() };
-    let direction = note["selectionDirection"].as_str().filter(|s| matches!(*s, "forward" | "backward")).unwrap_or("none");
+    // Reading positions of the open tabs. "note" stays the one on screen, which
+    // earlier versions also read.
+    let views: Vec<Value> = object
+        .get("views")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .map(view_state)
+        .filter(|v| tabs.iter().any(|t| v["path"] == json!(t)))
+        .take(MAX_TABS)
+        .collect();
     Some(json!({
         "expanded": expanded,
         "selectedFolder": string(object.get("selectedFolder").unwrap_or(&Value::Null)),
         "treeScroll": number(object.get("treeScroll").unwrap_or(&Value::Null)),
         "tabs": tabs,
         "view": view,
-        "note": {
-            "path": string(&note["path"]),
-            "scroll": number(&note["scroll"]),
-            "selectionStart": number(&note["selectionStart"]),
-            "selectionEnd": number(&note["selectionEnd"]),
-            "selectionDirection": direction,
-        }
+        "views": views,
+        "note": view_state(note),
     }))
 }
 
@@ -72,6 +88,9 @@ pub fn remap_workspace_state(value: &Value, old: &str, next: &str) -> Option<Val
     state["note"]["path"] = Value::from(remap(state["note"]["path"].as_str().unwrap(), old, next));
     let tabs: Vec<Value> = state["tabs"].as_array().unwrap().iter().map(|p| Value::from(remap(p.as_str().unwrap(), old, next))).collect();
     state["tabs"] = Value::from(tabs);
+    for view in state["views"].as_array_mut().unwrap() {
+        view["path"] = Value::from(remap(view["path"].as_str().unwrap(), old, next));
+    }
     let view = state["view"].as_str().unwrap().to_string();
     if view != HOME {
         state["view"] = Value::from(remap(&view, old, next));
@@ -92,6 +111,7 @@ pub fn remove_workspace_paths(value: &Value, removed: &str) -> Option<Value> {
     }
     let tabs: Vec<Value> = state["tabs"].as_array().unwrap().iter().filter(|p| keep(p.as_str().unwrap())).cloned().collect();
     state["tabs"] = Value::from(tabs);
+    state["views"].as_array_mut().unwrap().retain(|v| keep(v["path"].as_str().unwrap()));
     let view = state["view"].as_str().unwrap().to_string();
     if !view.is_empty() && view != HOME && !keep(&view) {
         state["view"] = Value::from(HOME);
@@ -182,7 +202,7 @@ mod tests {
     fn sanitizes_session_values() {
         assert_eq!(normalize_workspace_state(&Value::Null), None);
         let result = normalize_workspace_state(&json!({"expanded":["A","A",null,""],"selectedFolder":42,"treeScroll":"Infinity","note":{"path":"Note.md","scroll":12.6,"selectionStart":-10,"selectionEnd":23,"selectionDirection":"backward"}})).unwrap();
-        assert_eq!(result, json!({"expanded":["A"],"selectedFolder":"","treeScroll":0,"tabs":[],"view":"","note":{"path":"Note.md","scroll":13,"selectionStart":0,"selectionEnd":23,"selectionDirection":"backward"}}));
+        assert_eq!(result, json!({"expanded":["A"],"selectedFolder":"","treeScroll":0,"tabs":[],"view":"","views":[],"note":{"path":"Note.md","scroll":13,"selectionStart":0,"selectionEnd":23,"selectionDirection":"backward"}}));
         assert_eq!(normalize_workspace_state(&json!({"expanded":[]})).unwrap()["expanded"], json!([]));
     }
 
@@ -202,15 +222,19 @@ mod tests {
 
     #[test]
     fn tabs_follow_renames_and_removals() {
-        let original = json!({"tabs":["Folder\\A.md","B.md","B.md",""],"view":"Folder\\A.md"});
+        let original = json!({"tabs":["Folder\\A.md","B.md","B.md",""],"view":"Folder\\A.md","views":[{"path":"Folder\\A.md","scroll":40},{"path":"B.md","scroll":7},{"path":"Closed.md","scroll":9}]});
         let state = normalize_workspace_state(&original).unwrap();
         assert_eq!(state["tabs"], json!(["Folder\\A.md", "B.md"]));
         let moved = remap_workspace_state(&original, "Folder", "Renamed").unwrap();
         assert_eq!(moved["tabs"], json!(["Renamed\\A.md", "B.md"]));
         assert_eq!(moved["view"], "Renamed\\A.md");
+        assert_eq!(moved["views"][0]["path"], "Renamed\\A.md");
+        assert_eq!(moved["views"][0]["scroll"], 40);
+        assert_eq!(moved["views"].as_array().unwrap().len(), 2, "closed tabs are not kept");
         let removed = remove_workspace_paths(&original, "Folder").unwrap();
         assert_eq!(removed["tabs"], json!(["B.md"]));
         assert_eq!(removed["view"], HOME);
+        assert_eq!(removed["views"].as_array().unwrap().len(), 1);
         assert_eq!(normalize_workspace_state(&json!({"tabs":["B.md"],"view":"Missing.md"})).unwrap()["view"], HOME);
         assert_eq!(normalize_workspace_state(&json!({"view":HOME})).unwrap()["view"], HOME);
     }

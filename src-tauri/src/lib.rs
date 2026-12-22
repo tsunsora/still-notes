@@ -14,6 +14,7 @@ mod windows_accent;
 
 use paths::{basename, dirname, ends_with_md, is_absolute, join, remap, valid_name, within_prefix, SEP};
 use serde_json::{json, Map, Value};
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
@@ -26,6 +27,7 @@ use tauri_plugin_dialog::DialogExt;
 use updates::{Action, Feed, Host, Preferences, UpdateState, Updates};
 
 const MAX_NOTE: u64 = 8 * 1024 * 1024;
+const MAX_IMAGE: u64 = 20 * 1024 * 1024;
 const DEFAULT_SEED: &str = "#56707a";
 const PALETTE_STYLES: [&str; 8] = ["tonalSpot", "vibrant", "expressive", "rainbow", "fruitSalad", "monochrome", "neutral", "content"];
 const ICON_CATALOG: &str = include_str!("../../src/icon-catalog.json");
@@ -45,6 +47,8 @@ struct Core {
     settings: Map<String, Value>,
     root: String,
     revisions: HashMap<String, String>,
+    /// The settings as last written, so a save that changes nothing skips the disk.
+    written: RefCell<Vec<u8>>,
 }
 
 impl Core {
@@ -55,15 +59,37 @@ impl Core {
     fn save(&self) -> Result<()> {
         std::fs::create_dir_all(&self.data).map_err(io_error)?;
         let bytes = serde_json::to_vec(&self.settings).map_err(|e| format!("Could not encode settings: {e}"))?;
+        if *self.written.borrow() == bytes && self.settings_file().is_file() {
+            return Ok(());
+        }
         let temp = self.data.join(format!("settings.json.{}.tmp", uuid::Uuid::new_v4()));
         let result = std::fs::OpenOptions::new()
             .write(true)
             .create_new(true)
             .open(&temp)
-            .and_then(|mut f| std::io::Write::write_all(&mut f, &bytes))
+            .and_then(|mut f| {
+                std::io::Write::write_all(&mut f, &bytes)?;
+                // Without this, a power cut after the rename can leave an empty file.
+                f.sync_all()
+            })
             .and_then(|_| std::fs::rename(&temp, self.settings_file()));
         let _ = std::fs::remove_file(&temp);
-        result.map_err(|e| format!("Could not save settings: {e}"))
+        result.map_err(|e| format!("Could not save settings: {e}"))?;
+        self.written.replace(bytes);
+        Ok(())
+    }
+
+    /// For requests whose real work is already done on disk. Reporting a settings
+    /// problem as their failure would leave the window showing the old path.
+    fn save_quietly(&self) {
+        if let Err(error) = self.save() {
+            eprintln!("{error}");
+        }
+    }
+
+    /// Open notes stay saveable when they, or anything else, are renamed or moved.
+    fn migrate_revisions(&mut self, old: &str, next: &str) {
+        self.revisions = std::mem::take(&mut self.revisions).into_iter().map(|(p, r)| (remap(&p, old, next), r)).collect();
     }
 
     fn str_setting(&self, key: &str) -> String {
@@ -184,18 +210,23 @@ impl Core {
 
     fn scan(&mut self, dir: &str) -> Result<Vec<Value>> {
         let folder = self.safe(dir, true)?;
-        storage::recover_interrupted_saves(&folder, &RealIo)?;
+        // Recovery is retried on every scan. A problem with it must not hide the notes.
+        if let Err(error) = storage::recover_interrupted_saves(&folder, &RealIo) {
+            eprintln!("Could not check interrupted saves in {}: {error}", folder.display());
+        }
         let mut result: Vec<(Value, String, bool)> = Vec::new();
         for entry in std::fs::read_dir(&folder).map_err(io_error)? {
             let entry = entry.map_err(io_error)?;
             let name = entry.file_name().to_string_lossy().into_owned();
-            let kind = entry.file_type().map_err(io_error)?;
+            let Ok(kind) = entry.file_type() else { continue };
             if name.starts_with('.') || kind.is_symlink() {
                 continue;
             }
             let rel = join(&[dir, &name]);
             if kind.is_dir() {
-                let children = self.scan(&rel)?;
+                // A protected folder, or one removed during the scan, shows as empty
+                // instead of keeping the whole notebook from opening.
+                let children = self.scan(&rel).unwrap_or_default();
                 result.push((json!({"name": name, "path": rel, "type": "folder", "children": children}), name, true));
             } else if kind.is_file() && ends_with_md(&name) {
                 let stem = name[..name.len() - 3].to_string();
@@ -225,7 +256,7 @@ impl Core {
         Ok(json!({
             "root": self.root,
             "repositories": self.repositories(),
-            "name": if self.root.is_empty() { String::new() } else { Path::new(&self.root).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default() },
+            "name": if self.root.is_empty() { String::new() } else { Path::new(&self.root).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| self.root.clone()) },
             "tree": tree,
             "last": self.str_setting("last"),
             "mode": if self.str_setting("mode") == "preview" { "preview" } else { "edit" },
@@ -288,8 +319,8 @@ impl Core {
         }
         std::fs::rename(&old, &dest).map_err(io_error)?;
         self.migrate_meta(rel, &next);
-        self.revisions.clear();
-        self.save()?;
+        self.migrate_revisions(rel, &next);
+        self.save_quietly();
         Ok(next)
     }
 
@@ -380,6 +411,12 @@ fn theme_for(mode: &str) -> Option<tauri::Theme> {
     }
 }
 
+/// Asks Windows directly. Tauri's own flag is updated after the window has already
+/// moved, so for a moment a maximized window would pass for one at its normal size.
+fn is_zoomed(win: &WebviewWindow) -> bool {
+    win.hwnd().is_ok_and(|hwnd| unsafe { windows::Win32::UI::WindowsAndMessaging::IsZoomed(windows::Win32::Foundation::HWND(hwnd.0)) }.as_bool())
+}
+
 struct Shared {
     app: AppHandle,
     core: Mutex<Core>,
@@ -387,6 +424,7 @@ struct Shared {
     closing: AtomicBool,
     shown: AtomicBool,
     window_saves: AtomicU64,
+    window_save_waiting: AtomicBool,
     maximized: AtomicBool,
     /// The latest restore-down bounds, recorded on every move or resize while the
     /// window is neither maximized nor minimized. Saving to disk is debounced, so
@@ -414,7 +452,7 @@ impl Shared {
             core.settings.insert("window".into(), state);
             return;
         }
-        let maximized = win.is_maximized().unwrap_or(false);
+        let maximized = is_zoomed(&win);
         if !maximized {
             self.record_normal_bounds(&win);
         }
@@ -428,6 +466,10 @@ impl Shared {
     /// Remembers the window's current bounds as its restore-down bounds.
     fn record_normal_bounds(&self, win: &WebviewWindow) {
         if let (Ok(position), Ok(size), Ok(scale)) = (win.outer_position(), win.inner_size(), win.scale_factor()) {
+            // The window may have been maximized or minimized while it was measured.
+            if is_zoomed(win) || win.is_minimized().unwrap_or(true) {
+                return;
+            }
             *self.normal_bounds.lock().unwrap() = Some(json!({
                 "x": (position.x as f64 / scale).round() as i64,
                 "y": (position.y as f64 / scale).round() as i64,
@@ -441,12 +483,28 @@ impl Shared {
         if self.closing.load(Ordering::SeqCst) {
             return;
         }
-        let generation = self.window_saves.fetch_add(1, Ordering::SeqCst) + 1;
+        self.window_saves.fetch_add(1, Ordering::SeqCst);
+        // Dragging a window reports every step. One waiting thread covers them all.
+        if self.window_save_waiting.swap(true, Ordering::SeqCst) {
+            return;
+        }
         let shared = self.clone();
         std::thread::spawn(move || {
-            std::thread::sleep(Duration::from_millis(250));
-            if shared.window_saves.load(Ordering::SeqCst) != generation || shared.closing.load(Ordering::SeqCst) {
-                return;
+            loop {
+                let generation = shared.window_saves.load(Ordering::SeqCst);
+                std::thread::sleep(Duration::from_millis(250));
+                if shared.closing.load(Ordering::SeqCst) {
+                    shared.window_save_waiting.store(false, Ordering::SeqCst);
+                    return;
+                }
+                if shared.window_saves.load(Ordering::SeqCst) != generation {
+                    continue;
+                }
+                shared.window_save_waiting.store(false, Ordering::SeqCst);
+                // A step reported just before the flag cleared still needs this thread.
+                if shared.window_saves.load(Ordering::SeqCst) == generation || shared.window_save_waiting.swap(true, Ordering::SeqCst) {
+                    break;
+                }
             }
             let mut core = shared.core.lock().unwrap();
             shared.capture_window_state(&mut core);
@@ -576,7 +634,7 @@ fn dispatch(shared: &Arc<Shared>, name: &str, args: &[Value]) -> Result<Value> {
             return shared.updates().set_preference(&arg_str(args, 0)?, enabled).map(|s| json!(s));
         }
         "install-update" => return shared.updates().install(true).map(|s| json!(s)),
-        "window-state" => return Ok(json!({"maximized": shared.window().is_some_and(|w| w.is_maximized().unwrap_or(false))})),
+        "window-state" => return Ok(json!({"maximized": shared.window().is_some_and(|w| is_zoomed(&w))})),
         "window" => {
             let win = shared.window().ok_or("No window.")?;
             match arg(args, 0).as_str() {
@@ -603,10 +661,48 @@ fn dispatch(shared: &Arc<Shared>, name: &str, args: &[Value]) -> Result<Value> {
         }
         "ready-close" => {
             if !shared.updates().install(false)? {
-                shared.persist_window_state()?;
+                // Notes are saved by now. Losing the window position is better than
+                // a window that cannot be closed.
+                if let Err(error) = shared.persist_window_state() {
+                    eprintln!("{error}");
+                }
                 shared.finish_close();
             }
             return Ok(Value::Null);
+        }
+        "image" => {
+            let rel = arg_str(args, 0)?;
+            let kind = match rel.rsplit('.').next().unwrap_or("").to_ascii_lowercase().as_str() {
+                "png" => "png",
+                "jpg" | "jpeg" => "jpeg",
+                "gif" => "gif",
+                "webp" => "webp",
+                "avif" => "avif",
+                "bmp" => "bmp",
+                // Loaded through <img>, where an SVG cannot run scripts.
+                "svg" => "svg+xml",
+                _ => return Err("This image type is not supported.".into()),
+            };
+            let file = shared.core.lock().unwrap().safe(&rel, true)?;
+            if std::fs::metadata(&file).map_err(io_error)?.len() > MAX_IMAGE {
+                return Err("This image is larger than 20 MB.".into());
+            }
+            use base64::Engine;
+            let data = base64::engine::general_purpose::STANDARD.encode(std::fs::read(&file).map_err(io_error)?);
+            return Ok(Value::String(format!("data:image/{kind};base64,{data}")));
+        }
+        // The note as it is on disk now. Unlike "read", this doesn't make that version
+        // the one a save may replace, so comparing can't lead to an overwrite.
+        "peek" => {
+            let rel = arg_str(args, 0)?;
+            if !ends_with_md(&rel) {
+                return Err("Only Markdown notes can be opened.".into());
+            }
+            let file = shared.core.lock().unwrap().safe(&rel, true)?;
+            if std::fs::metadata(&file).map_err(io_error)?.len() > MAX_NOTE {
+                return Err("This note is larger than the 8 MB editing limit.".into());
+            }
+            return storage::read_text(&RealIo, &file).map(Value::String).map_err(io_error);
         }
         "home-notes" => {
             // Home uses only the open notebook, with its own reading budget.
@@ -720,7 +816,7 @@ fn dispatch(shared: &Arc<Shared>, name: &str, args: &[Value]) -> Result<Value> {
             let content = storage::read_text(&RealIo, &file).map_err(io_error)?;
             core.revisions.insert(rel.clone(), hash(&content));
             core.settings.insert("last".into(), json!(rel));
-            core.save()?;
+            core.save_quietly();
             Ok(Value::String(content))
         }
         "write" => {
@@ -784,8 +880,8 @@ fn dispatch(shared: &Arc<Shared>, name: &str, args: &[Value]) -> Result<Value> {
                 std::fs::rename(&old, &dest).map_err(io_error)?;
             }
             core.migrate_meta(&rel, &next);
-            core.revisions.clear();
-            core.save()?;
+            core.migrate_revisions(&rel, &next);
+            core.save_quietly();
             Ok(json!(next))
         }
         "move" => {
@@ -826,7 +922,7 @@ fn dispatch(shared: &Arc<Shared>, name: &str, args: &[Value]) -> Result<Value> {
                 None => orders.push((parent.clone(), json!(items))),
             }
             core.set_pairs("orders", orders);
-            core.save()?;
+            core.save_quietly();
             Ok(json!({"path": next, "tree": core.scan("")?}))
         }
         "set-icon" => {
@@ -854,9 +950,15 @@ fn dispatch(shared: &Arc<Shared>, name: &str, args: &[Value]) -> Result<Value> {
         }
         "set-pins" => {
             let items = arg(args, 0).as_array().ok_or("Invalid request.")?;
+            let existing = core.pins();
             let mut pins: Vec<String> = Vec::new();
             for item in items.iter().take(24) {
                 let rel = item.as_str().ok_or("Invalid request.")?.to_string();
+                // Another program can delete a pinned note. Drop that pin; it must
+                // not block every later change to the list.
+                if existing.contains(&rel) && matches!(core.root_path().join(&rel).try_exists(), Ok(false)) {
+                    continue;
+                }
                 let file = core.safe(&rel, true)?;
                 if !ends_with_md(&rel) || !std::fs::metadata(&file).map_err(io_error)?.is_file() {
                     return Err("Only notes can be pinned.".into());
@@ -947,8 +1049,8 @@ fn dispatch(shared: &Arc<Shared>, name: &str, args: &[Value]) -> Result<Value> {
             }
             trash::delete(&file).map_err(|e| format!("Could not move this item to the Recycle Bin: {e}"))?;
             core.prune(&rel);
-            core.revisions.clear();
-            core.save()?;
+            core.revisions.retain(|p, _| !within_prefix(p, &rel));
+            core.save_quietly();
             Ok(json!(true))
         }
         _ => Err("Invalid request.".into()),
@@ -985,10 +1087,35 @@ fn data_directory(app: &AppHandle) -> PathBuf {
     app.path().data_dir().map(|d| d.join("Still")).unwrap_or_else(|_| PathBuf::from("Still"))
 }
 
+/// Reads the saved settings. A file that exists but can't be used is set aside,
+/// because starting fresh would otherwise overwrite every pin, icon and notebook in it.
+fn load_settings(data: &Path) -> Map<String, Value> {
+    let file = data.join("settings.json");
+    for attempt in 0..5 {
+        match std::fs::read(&file) {
+            Ok(bytes) => {
+                if let Ok(Value::Object(settings)) = serde_json::from_slice(&bytes) {
+                    return settings;
+                }
+                break;
+            }
+            Err(error) if error.kind() == ErrorKind::NotFound => return Map::new(),
+            // Backup and antivirus tools can hold the file for a moment.
+            Err(_) if attempt < 4 => std::thread::sleep(Duration::from_millis(100)),
+            Err(_) => {}
+        }
+    }
+    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+    if let Err(error) = std::fs::rename(&file, data.join(format!("settings.damaged-{stamp}.json"))) {
+        eprintln!("Could not set damaged settings aside: {error}");
+    }
+    Map::new()
+}
+
 fn load_core(app: &AppHandle) -> Core {
     let data = data_directory(app);
-    let settings = std::fs::read(data.join("settings.json")).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()).and_then(|v| v.as_object().cloned()).unwrap_or_default();
-    let mut core = Core { data, settings, root: String::new(), revisions: HashMap::new() };
+    let settings = load_settings(&data);
+    let mut core = Core { data, settings, root: String::new(), revisions: HashMap::new(), written: RefCell::default() };
     // An explicit empty root means the user removed the active saved folder.
     if !core.settings.get("root").is_some_and(Value::is_string) {
         let initial = std::env::var("STILL_TEST_NOTES").map(PathBuf::from).unwrap_or_else(|_| app.path().document_dir().unwrap_or_default().join("Still Notes"));
@@ -1114,6 +1241,7 @@ pub fn run() {
                 closing: AtomicBool::new(false),
                 shown: AtomicBool::new(false),
                 window_saves: AtomicU64::new(0),
+                window_save_waiting: AtomicBool::new(false),
                 maximized: AtomicBool::new(false),
                 normal_bounds: Mutex::new(None),
             });
@@ -1159,7 +1287,7 @@ pub fn run() {
                 }
                 WindowEvent::Resized(_) | WindowEvent::Moved(_) => {
                     if let Some(win) = events.window().filter(|w| !w.is_minimized().unwrap_or(true)) {
-                        let maximized = win.is_maximized().unwrap_or(false);
+                        let maximized = is_zoomed(&win);
                         if !maximized {
                             events.record_normal_bounds(&win);
                         }

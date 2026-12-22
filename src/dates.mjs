@@ -31,7 +31,12 @@ export function dateIn(line,today=new Date()){
    if(month<0)continue;
    let date;
    if(y)date=valid(+y,month,day);
-   else{date=valid(now.getFullYear(),month,day);if(date&&now-date>14*DAY_MS)date=valid(now.getFullYear()+1,month,day);}
+   // Start with last year, so "Dec 30" on January 2 is three days ago rather than
+   // a year away. February 29 can need up to eight years.
+   else for(let next=now.getFullYear()-1;!date&&next<now.getFullYear()+9;next++){
+    const candidate=valid(next,month,day);
+    if(candidate&&now-candidate<=14*DAY_MS)date=candidate;
+   }
    // A date with its year beats one without; otherwise the first one wins.
    if(!date)continue;
    const year=!!y;
@@ -58,10 +63,10 @@ export function relativeDay(date,today=new Date()){
 // reads "Desk lamp", "Music plan - Ends: Jan 3rd 2027" reads "Music plan - Ends".
 const EDGE=/^[\s\-–—:,·|(]+|[\s\-–—:,·|(]+$/g;
 export function withoutDate(text,found){
- // Avoid orphaned connectors in Home titles such as "Order shelves by".
- const before=text.slice(0,found.index);
- const lead=text.slice(found.index+found.length).trim()?before:before.replace(/\s+(?:by|on|until|before|after|for)\s*$/i,'');
- const rest=(lead+' '+text.slice(found.index+found.length)).replace(/\(\s*\)/g,'').replace(/\s{2,}/g,' ').replace(EDGE,'');
+ // Avoid orphaned connectors in Home titles such as "Order shelves by" or
+ // "Dentist on at 10".
+ const lead=text.slice(0,found.index).replace(/\s+(?:by|on|until|before|after|for)\s*$/i,'');
+ const rest=(lead+' '+text.slice(found.index+found.length)).replace(/\(\s*\)/g,'').replace(/\s{2,}/g,' ').replace(/\s+([.,;!?])/g,'$1').replace(EDGE,'');
  return /[\p{L}\p{N}]/u.test(rest)?rest:text;
 }
 

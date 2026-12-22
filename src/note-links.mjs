@@ -1,4 +1,9 @@
 export function resolveNoteLink(active,href){
+ const target=resolveNotePath(active,href);
+ return target&&/\.md$/i.test(target)?target:null;
+}
+// A relative address in a note as a notebook path, or null if it leads elsewhere.
+export function resolveNotePath(active,href){
  if(typeof href!=='string')return null;
  let relative;
  try{relative=decodeURIComponent(href.split('#')[0].split('?')[0]).replaceAll('\\','/');}catch{return null;}
@@ -9,6 +14,5 @@ export function resolveNoteLink(active,href){
   if(part==='..'){if(!parts.length)return null;parts.pop();}
   else parts.push(part);
  }
- const target=parts.join('\\');
- return /\.md$/i.test(target)?target:null;
+ return parts.join('\\');
 }
