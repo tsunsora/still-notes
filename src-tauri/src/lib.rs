@@ -192,18 +192,18 @@ impl Core {
     /// including links that lead elsewhere.
     fn safe(&self, relative: &str, exists: bool) -> Result<PathBuf> {
         if self.root.is_empty() || is_absolute(relative) {
-            return Err("Choose a notes folder first.".into());
+            return Err("Open a notebook first.".into());
         }
         let normalized = join(&[relative]);
         if normalized == ".." || normalized.starts_with("..\\") || normalized.contains(':') {
-            return Err("This path is outside your notes folder.".into());
+            return Err("This path is outside your notebook.".into());
         }
         let root = self.root_path();
         let target = if normalized.is_empty() { root.clone() } else { root.join(&normalized) };
         let check = if exists { target.clone() } else { target.parent().map(Path::to_path_buf).unwrap_or(root.clone()) };
         let real = paths::realpath(&check).map_err(io_error)?;
         if !paths::is_within(&root, &real) {
-            return Err("Linked folders outside your notes folder are not supported.".into());
+            return Err("Linked folders outside your notebook are not supported.".into());
         }
         Ok(target)
     }
@@ -271,9 +271,9 @@ impl Core {
     }
 
     fn activate_root(&mut self, next: &Path) -> Result<Value> {
-        let resolved = paths::realpath(next).map_err(|_| "This notes folder is unavailable.".to_string())?;
+        let resolved = paths::realpath(next).map_err(|_| "This notebook is unavailable.".to_string())?;
         if !resolved.is_dir() {
-            return Err("This notes folder is unavailable.".into());
+            return Err("This notebook is unavailable.".into());
         }
         if !self.root.is_empty() {
             let last = self.str_setting("last");
@@ -748,7 +748,7 @@ fn dispatch(shared: &Arc<Shared>, name: &str, args: &[Value]) -> Result<Value> {
             return Ok(Value::Array(result));
         }
         "choose" => {
-            let mut dialog = shared.app.dialog().file().set_title("Open a notes folder");
+            let mut dialog = shared.app.dialog().file().set_title("Open notebook");
             if let Some(win) = shared.window() {
                 dialog = dialog.set_parent(&win);
             }
@@ -770,14 +770,14 @@ fn dispatch(shared: &Arc<Shared>, name: &str, args: &[Value]) -> Result<Value> {
         "switch-repository" => {
             let next = arg_str(args, 0)?;
             if !core.repositories().contains(&next) {
-                return Err("Choose a saved notes folder.".into());
+                return Err("Choose a saved notebook.".into());
             }
             core.activate_root(Path::new(&next))
         }
         "remove-repository" => {
             let folder = arg_str(args, 0)?;
             if !core.repositories().contains(&folder) {
-                return Err("Choose a saved notes folder.".into());
+                return Err("Choose a saved notebook.".into());
             }
             let active = if core.root.is_empty() { core.str_setting("root") } else { core.root.clone() };
             let closed = active.to_lowercase() == folder.to_lowercase();
@@ -1045,7 +1045,7 @@ fn dispatch(shared: &Arc<Shared>, name: &str, args: &[Value]) -> Result<Value> {
             let file = core.safe(&rel, true)?;
             let root = core.root_path();
             if file == root || paths::realpath(&file).map(|r| r == root).unwrap_or(false) {
-                return Err("Cannot remove the notes folder.".into());
+                return Err("Cannot remove the notebook folder.".into());
             }
             trash::delete(&file).map_err(|e| format!("Could not move this item to the Recycle Bin: {e}"))?;
             core.prune(&rel);

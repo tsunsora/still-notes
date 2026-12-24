@@ -38,6 +38,11 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
   assert.equal(await page.locator('#pinned-empty').isVisible(),true);
   assert.equal(await page.locator('#home-recent .home-row').count(),3);
 
+  const targets=await page.locator('#home-recent li').first().evaluate(item=>{
+   const note=item.querySelector('.home-row').getBoundingClientRect(),pin=item.querySelector('.pin-toggle').getBoundingClientRect();
+   return [(note.right+pin.left)/2,pin.left+8].map(x=>document.elementFromPoint(x,pin.top+pin.height/2)?.closest('button')?.className);
+  });
+  assert.deepEqual(targets,['home-row','pin-toggle']);
   // A warm visit must pick up files changed outside the editor.
   await fs.writeFile(path.join(root,'Plain.md'),'Updated while reading another note');
 
@@ -53,6 +58,8 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
   await page.keyboard.press('Alt+Home');await page.locator('#home').waitFor();
   await page.locator('#home-pinned .home-row').first().waitFor();
   await page.locator('#home-recent .home-secondary').filter({hasText:'Updated while reading another note'}).waitFor();
+  assert.equal(await page.locator('#home-recent .home-primary').count(),2);
+  assert.equal(await page.locator('#home-recent .home-primary').filter({hasText:'Subscriptions'}).count(),0);
   assert.deepEqual(await page.locator('#home-pinned .home-primary').allTextContents(),['Subscriptions']);
   assert.deepEqual(await page.locator('#capture-target option').allTextContents(),['Inbox','Subscriptions']);
 

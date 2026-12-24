@@ -69,7 +69,16 @@ function attempt(fn){return async(...args)=>{try{await fn(...args);}catch(e){toa
 function flatten(nodes=state.tree){return nodes.flatMap(n=>[n,...(n.children?flatten(n.children):[])]);}
 function parentOf(p){return p.includes('\\')?p.slice(0,p.lastIndexOf('\\')):'';}
 function displayName(p){return p.split(/[\\/]/).pop().replace(/\.md$/i,'');}
-function status(text,error=false){const el=$('#save-state');el.textContent=text;el.classList.toggle('error',error);el.classList.toggle('pending',!error&&text!=='Saved'&&text!=='Read only');}
+let savedTimer;
+function status(text,error=false){
+ const el=$('#save-state');
+ clearTimeout(savedTimer);
+ el.textContent=text;
+ el.classList.remove('faded');
+ el.classList.toggle('error',error);
+ el.classList.toggle('pending',!error&&text!=='Saved'&&text!=='Read only');
+ if(text==='Saved'&&!error)savedTimer=setTimeout(()=>el.classList.add('faded'),1800);
+}
 // Modern WebView2 grows the textarea with its content. Keep the measurement
 // fallback for older runtimes, where wrapped lines would otherwise be clipped.
 const nativeSizing=CSS.supports('field-sizing','content');
@@ -131,7 +140,14 @@ $('#preview').addEventListener('change',e=>{
 // Headings in the free margin of a wide window. Read uses the rendered headings;
 // Write finds them in the source.
 let outlineTimer,outlineItems=[];
-const outline=$('#outline');
+const outline=$('#outline'),outlineToggle=$('#outline-toggle');
+let outlineCollapsed=false;
+try{outlineCollapsed=localStorage.getItem('outlineCollapsed')==='true';}catch{}
+outlineToggle.onclick=()=>{
+ outlineCollapsed=!outlineCollapsed;
+ try{localStorage.setItem('outlineCollapsed',String(outlineCollapsed));}catch{}
+ renderOutline();
+};
 function renderOutline(){
  clearTimeout(outlineTimer);
  outlineItems=[];
@@ -140,7 +156,11 @@ function renderOutline(){
   // Beyond this size, parsing on every pause in typing would be felt.
   else if(editor.value.length<300000)outlineItems=headings(editor.value,lex).filter((h,i)=>i||!sameText(h.text,displayName(active))).map(h=>({...h,open:()=>revealSearchLine(h,[])}));
  }
- outline.hidden=outlineItems.length<2;
+ outlineToggle.hidden=outlineItems.length<2;
+ outlineToggle.title=outlineCollapsed?'Show outline':'Hide outline';
+ outlineToggle.setAttribute('aria-label',outlineToggle.title);
+ outlineToggle.setAttribute('aria-expanded',String(!outlineCollapsed));
+ outline.hidden=outlineToggle.hidden||outlineCollapsed;
  if(outline.hidden){outline.replaceChildren();return;}
  const top=Math.min(...outlineItems.map(h=>h.depth));
  outline.replaceChildren(...outlineItems.map(h=>{
@@ -166,6 +186,14 @@ $('#writing-area').addEventListener('scroll',()=>{
 let outlineWide=false;
 new ResizeObserver(([entry])=>{const wide=entry.contentRect.width>=1060;if(wide!==outlineWide){outlineWide=wide;renderOutline();}}).observe($('#document'));
 
+function editorLineBottom(index){
+ // The editor grows to fit its text, so the page scrolls rather than the textarea.
+ const mirror=document.createElement('div'),style=getComputedStyle(editor);
+ for(const p of ['fontFamily','fontSize','fontWeight','lineHeight','letterSpacing','paddingTop','paddingRight','paddingBottom','paddingLeft','borderTopWidth','borderLeftWidth','borderRightWidth','boxSizing','tabSize'])mirror.style[p]=style[p];
+ Object.assign(mirror.style,{position:'absolute',visibility:'hidden',whiteSpace:'pre-wrap',overflowWrap:'break-word',width:editor.clientWidth+'px',top:'0',left:'-9999px'});
+ mirror.textContent=editor.value.slice(0,index)+'\u200b';document.body.append(mirror);
+ const offset=mirror.scrollHeight;mirror.remove();return offset;
+}
 // A save that another program got in the way of stays on screen until it's settled.
 function showConflict(error){
  const changed=/changed in another app/.test(error.message);
@@ -174,7 +202,20 @@ function showConflict(error){
  const bar=$('#conflict'),message=bar.querySelector('p');
  if(message.textContent!==text)message.textContent=text;
  $('#conflict-compare').hidden=$('#conflict-theirs').hidden=!changed;
- bar.hidden=false;
+ if(bar.hidden){
+  const area=$('#writing-area'),bottom=area.getBoundingClientRect().bottom;
+  bar.hidden=false;
+  // Only scroll if the new bottom edge would cover the focused line.
+  if(document.activeElement===editor){
+   const index=editor.selectionDirection==='backward'?editor.selectionStart:editor.selectionEnd;
+   const caret=editor.getBoundingClientRect().top+editorLineBottom(index);
+   const edge=area.getBoundingClientRect().bottom;
+   // WebView2 may leave the bottom of a visible line just outside the viewport.
+   // Leave a deliberately scrolled-away caret alone.
+   const lineHeight=parseFloat(getComputedStyle(editor).lineHeight);
+   if(caret>edge&&caret-lineHeight<bottom)area.scrollTop+=caret-edge+6;
+  }
+ }
  return true;
 }
 function hideConflict(){$('#conflict').hidden=true;$('#conflict p').textContent='';}
@@ -294,7 +335,7 @@ function renderTree(){
  renderedTree=state.tree;renderedIcons=state.icons;syncTreeSelection();
  $('#refresh').disabled=!state.root;
  $('#folder-label').textContent='Notes';$('#folder-label').title='Click or drop here to use the top level';
- $('#workspace-name').textContent=state.name||'Open folder';$('#open-folder').title=state.root||'Open a notes folder';
+ $('#workspace-name').textContent=state.name||'Open notebook';$('#open-folder').title=state.root||'Open notebook';
  tree.scrollTop=scroll;
 }
 // Use the visible rows in document order. A collapsed branch is inert even
@@ -348,6 +389,7 @@ function showLocation(){
  $('#note-title').value=displayName(active);
  $('#breadcrumb').textContent=[state.name,folderLabel(active)].filter(Boolean).join('  /  ');
  $('#breadcrumb').title=active;
+ $('.note-location').classList.toggle('at-root',!parentOf(active));
 }
 async function openNote(rel,{reveal=true,preserveView=false,discard=false}={}){
  if(busy)return;
@@ -406,8 +448,6 @@ function makeTab(path){
 }
 function renderTabs(){
  const list=$('#open-tabs'),home=$('#home-tab');
- const previous=$('#tabs .selected');
- const previousX=previous?.getBoundingClientRect().left;
  $('#tab-new').hidden=!active;
  if(active)pinState($('#note-pin'),active);
  home.hidden=!state.root;home.tabIndex=active?-1:0;
@@ -425,12 +465,6 @@ function renderTabs(){
   open.tabIndex=selected?0:-1;open.setAttribute('aria-selected',selected);
  });
  fitTabs();
- const selected=$('#tabs .selected');
- if(selected&&previous!==selected&&previousX!==undefined){
-  // Preserve the direction across even a long jump, without sweeping the strip.
-  const offset=previousX-selected.getBoundingClientRect().left;
-  selected.style.setProperty('--lead-x',Math.max(-24,Math.min(24,offset))+'px');
- }
 }
 // The overflow menu keeps every tab reachable when the title bar fills up.
 const strip=$('#open-tabs'),overflow=$('#tab-overflow');
@@ -503,7 +537,7 @@ async function showHome(){
 // Home: what's coming up (dates written in notes), pinned notes, recent changes,
 // and a box that adds a line to Inbox or a pinned note.
 let homeLoad=null,captureTimer,captureWrite=null;
-let homeCache=new Map(),homeDay='';
+let homeCache=new Map(),homeDay='',recentNotes=[];
 function notePaths(){return new Set(flatten().filter(n=>n.type==='note').map(n=>n.path));}
 function folderLabel(path){return parentOf(path).replaceAll('\\',' / ');}
 function ago(ms){const minutes=Math.round((Date.now()-ms)/60000);if(minutes<1)return 'Just now';if(minutes<60)return `${minutes} min ago`;const hours=Math.round(minutes/60);if(hours<24)return `${hours} h ago`;const days=Math.round(hours/24);if(days===1)return 'Yesterday';if(days<7)return `${days} days ago`;return new Date(ms).toLocaleDateString('en-US',{month:'short',day:'numeric',...(new Date(ms).getFullYear()!==new Date().getFullYear()?{year:'numeric'}:{})});}
@@ -556,12 +590,12 @@ function fillList(list,empty,rows){
    const pin=document.createElement('button');pin.className='pin-toggle';pin.type='button';pin.dataset.path=row.path;
    pin.innerHTML=icon('pin');pinState(pin,row.path);
    pin.onclick=attempt(async()=>{
-    const hadFocus=pin===document.activeElement;
+    const hadFocus=pin.matches(':focus-visible');
     await togglePin(row.path);
-    if(hadFocus&&!active){
+    if(hadFocus&&!active&&document.activeElement===document.body){
      const samePath=b=>b.dataset.path===row.path;
      const replacement=[...list.querySelectorAll('.pin-toggle')].find(samePath)||[...document.querySelectorAll('.pin-toggle')].find(samePath);
-     (replacement||$('#home-new')).focus({preventScroll:true});
+     (replacement||list.querySelector('.pin-toggle')||$('#home-new')).focus();
     }
    });
    item.append(pin);
@@ -581,6 +615,17 @@ function renderCaptureTargets(notes){
  captureTarget=options.some(o=>o[0]===captureTarget)?captureTarget:inbox;
  select.value=captureTarget;
 }
+// One quiet placeholder for a cold list. Warm refreshes keep the real rows.
+function listLoader(list){
+ let timer;
+ return pending=>{
+  clearTimeout(timer);
+  list.classList.remove('loading-rows');
+  list.setAttribute('aria-busy',pending);
+  if(pending&&!list.childElementCount)timer=setTimeout(()=>list.classList.add('loading-rows'),200);
+ };
+}
+const homeLoading=listLoader($('#home-recent'));
 async function renderHome(){
  $('#home-date').textContent=new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
  $('#home-title').textContent=state.name||'Home';$('#home-title').title=state.name||'Home';
@@ -593,13 +638,14 @@ async function renderHome(){
  const previous=homeDay===day?homeCache:new Map();
  const versions=Object.create(null);
  for(const [path,summary] of previous)if(summary.version)versions[path]=summary.version;
+ homeLoading(!empty&&!homeCache.size);
  const request=homeLoad=api('home-notes',versions);
  let notes;
  try{
   notes=await request;
   if(homeLoad!==request||active)return;
  }finally{
-  if(homeLoad===request)homeLoad=null;
+  if(homeLoad===request){homeLoad=null;homeLoading(false);}
  }
  // Eight entries per note suffice since only the eight earliest entries
  // across all notes appear. Retain derived summaries, not full note bodies.
@@ -613,19 +659,22 @@ async function renderHome(){
   dates.push(...summary.dates);
  }
  homeCache=next;homeDay=day;
- const recent=notes.sort((a,b)=>b.modified-a.modified).slice(0,6);
+ // Keep metadata for six rows plus up to 24 excluded pins, never the bodies.
+ recentNotes=notes.sort((a,b)=>b.modified-a.modified).slice(0,30).map(({name,path,modified})=>({name,path,modified}));
  dates.sort((a,b)=>a.date-b.date||a.name.localeCompare(b.name)||a.line-b.line);
  fillList('#home-upcoming','#upcoming-empty',dates.slice(0,8).map(item=>({
   date:item.date,days:item.days,badge:item.label,primary:item.title,title:item.text,secondary:item.name,path:item.path,
   open:async()=>{await openNote(item.path);revealSearchLine({line:item.line,text:item.text},[]);}
  })));
  renderPins(paths);
+}
+function renderPins(paths){
+ const pins=new Set(state.pins);
+ const recent=recentNotes.filter(n=>!pins.has(n.path)).slice(0,6);
  fillList('#home-recent','#recent-empty',recent.map(({name,path,modified})=>({
   primary:name,secondary:homeCache.get(path).preview||folderLabel(path)||(homeCache.get(path).empty?'Empty note':'Markdown note'),
   time:ago(modified),path,open:()=>openNote(path)
  })));
-}
-function renderPins(paths){
  fillList('#home-pinned','#pinned-empty',state.pins.filter(p=>paths.has(p)).map(p=>({
   primary:displayName(p),secondary:folderLabel(p),title:homeCache.get(p)?.preview||p,path:p,open:()=>openNote(p)
  })));
@@ -677,14 +726,25 @@ async function togglePin(path){
   renderPins(paths);
   const added=$('#home-pinned li:last-child');
   if(!removing&&added)enter(added,0,-5);
-  for(const button of document.querySelectorAll('#home-recent .pin-toggle'))pinState(button,button.dataset.path);
  }
 }
 async function refresh(){state=await api('init');pruneTreeState();renderTree();renderTabs();scheduleSessionSave();}
 async function choose(){await flush();await persistSession();const result=await api('choose');if(result)await restoreWorkspace(result);}
 let repositoryBusy=false;
+const removal=$('#remove-notebook');
+function cancelRemoval(restoreFocus=true){
+ if(removal.hidden)return;
+ const remove=removal.parentElement.querySelector('.repository-remove');
+ removal.hidden=true;
+ $('#repository-add').before(removal);
+ $('#remove-confirm').onclick=null;
+ if(restoreFocus)remove.focus();
+}
+$('#remove-cancel').onclick=()=>cancelRemoval();
+$('#repositories-dialog').addEventListener('close',()=>cancelRemoval(false));
 async function repositoryAction(action){
  if(repositoryBusy)return;
+ cancelRemoval(false);
  repositoryBusy=true;$('#repositories-error').hidden=true;
  $('#repositories-dialog').querySelectorAll('button').forEach(button=>button.disabled=true);
  try{await action();}
@@ -694,6 +754,7 @@ async function repositoryAction(action){
 // A drive opened as a notebook has no folder name, so show the drive itself.
 function folderName(folder){return folder.split(/[\\/]/).pop()||folder;}
 function renderRepositories(){
+ cancelRemoval(false);
  const dialog=$('#repositories-dialog'),list=$('#repositories-list');list.replaceChildren();$('#repositories-error').hidden=true;
  const names=(state.repositories||[]).map(folder=>folderName(folder).toLowerCase());
  for(const [index,folder] of (state.repositories||[]).entries()){
@@ -702,26 +763,38 @@ function renderRepositories(){
  const glyph=document.createElement('span');glyph.innerHTML=icon('folder');const text=document.createElement('span');const name=document.createElement('strong');name.textContent=folderName(folder);button.title=folder;text.append(name);if(names.filter(n=>n===name.textContent.toLowerCase()).length>1){const location=document.createElement('small');location.textContent=folder;text.append(location);}button.append(glyph,text);
  button.onclick=()=>repositoryAction(async()=>{await flush();await persistSession();const next=await api('switch-repository',folder);await restoreWorkspace(next);dialog.close();});
  const remove=document.createElement('button');remove.type='button';remove.className='icon repository-remove';remove.innerHTML=icon('x');remove.title='Remove from list';remove.setAttribute('aria-label','Remove '+name.textContent+' from list');
- remove.onclick=async()=>{
-  let removed=false;
+ remove.onclick=()=>{
+  cancelRemoval(false);
+  $('#repositories-error').hidden=true;
+  $('#remove-question').textContent='Remove “'+name.textContent+'” from the list? Your notes stay on disk.';
+  row.append(removal);
+  removal.hidden=false;
+  $('#remove-cancel').focus();
+  $('#remove-confirm').onclick=async()=>{
+   let removed=false;
    await repositoryAction(async()=>{
-    const confirmed=await modal({title:'Remove repository?',description:`Remove “${name.textContent}” from the saved folders list? The folder and its notes will stay on disk.`,confirm:true,submit:'Remove'});
-    if(!confirmed)return;
     if(folder===state.root){await flush();await persistSession();}
-   const result=await api('remove-repository',folder);state.repositories=result.repositories;
-   captureDrafts.delete(folder);
-   if(result.closed)await restoreWorkspace({...state,root:'',name:'',tree:[],last:'',icons:{},pins:[],session:null,mode});
-   renderRepositories();removed=true;
-  });
-   if(removed){const options=list.querySelectorAll('.repository-option');(options[Math.min(index,options.length-1)]||$('#repository-add')).focus();}
-   else remove.focus();
+    const result=await api('remove-repository',folder);
+    state.repositories=result.repositories;
+    captureDrafts.delete(folder);
+    if(result.closed)await restoreWorkspace({...state,root:'',name:'',tree:[],last:'',icons:{},pins:[],session:null,mode});
+    renderRepositories();
+    removed=true;
+   });
+   if(!removed){remove.focus();return;}
+   const options=list.querySelectorAll('.repository-option');
+   (options[Math.min(index,options.length-1)]||$('#repository-add')).focus();
+  };
  };
  row.append(button,remove);list.append(row);
  }
- if(!list.children.length){const empty=document.createElement('p');empty.className='repositories-empty';empty.textContent='No saved folders';list.append(empty);}
+ if(!list.children.length){const empty=document.createElement('p');empty.className='repositories-empty';empty.textContent='No saved notebooks';list.append(empty);}
 }
 function showRepositories(){renderRepositories();$('#repositories-dialog').showModal();}
-$('#repositories-dialog').addEventListener('cancel',event=>{if(repositoryBusy)event.preventDefault();});
+$('#repositories-dialog').addEventListener('cancel',event=>{
+ if(repositoryBusy||!removal.hidden)event.preventDefault();
+ if(!repositoryBusy)cancelRemoval();
+});
 $('#repositories-close').onclick=()=>$('#repositories-dialog').close();
 $('#repository-add').onclick=()=>repositoryAction(async()=>{await choose();$('#repositories-dialog').close();});
 function modal({title,description='',prefix='',value='',submit='Create',cancel='Cancel',alternate='',folders=null,confirm=false,onSubmit=null}){return new Promise(resolve=>{
@@ -853,7 +926,7 @@ $('#context').addEventListener('keydown',e=>{
 });
 document.addEventListener('click',e=>{if(!$('#context').contains(e.target))hideMenu();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')hideMenu(true);});
-editor.addEventListener('input',()=>{dirty=editor.value!==current;status(dirty?'Unsaved':'Saved');count();resize();clearTimeout(timer);timer=setTimeout(()=>flush().catch(e=>{if(!e.shown)toast(e.message);}),450);
+editor.addEventListener('input',()=>{dirty=editor.value!==current;if(!dirty)hideConflict();status(dirty?'Unsaved':'Saved');count();resize();clearTimeout(timer);timer=setTimeout(()=>flush().catch(e=>{if(!e.shown)toast(e.message);}),450);
  if(mode==='edit'){clearTimeout(outlineTimer);outlineTimer=setTimeout(renderOutline,400);}});
 // Use the native editing transaction so toolbar and indent edits can be undone.
 function replaceSelection(text){
@@ -969,7 +1042,7 @@ function focusNotesList(){
 $('#home-browse').onclick=()=>{toggleSidebar(false);focusNotesList();};
 $('#note-pin').onclick=attempt(()=>togglePin(active));
 $('#capture-input').oninput=captureReady;
-$('#open-folder').onclick=showRepositories;$('#home-tab').onclick=attempt(()=>active?showHome():null);$('#browse-toggle').onclick=()=>toggleSidebar(!$('#app').classList.contains('sidebar-hidden'));$('#new-in-list').onclick=attempt(()=>create('note'));$('#capture').onsubmit=e=>{e.preventDefault();attempt(capture)();};$('#capture-target').onchange=()=>{captureTarget=$('#capture-target').value;};$('#welcome-open').onclick=attempt(choose);$('#welcome-new').onclick=attempt(()=>create('note',''));$('#folder-label').onclick=()=>{selectedFolder='';renderTree();scheduleSessionSave();};$('#refresh').onclick=attempt(async()=>{await flush();homeLoad=null;homeCache=new Map();await persistSession();await refresh();
+$('#open-folder').onclick=showRepositories;$('#home-tab').onclick=attempt(()=>active?showHome():null);$('#browse-toggle').onclick=()=>toggleSidebar(!$('#app').classList.contains('sidebar-hidden'));$('#new-in-list').onclick=attempt(()=>create('note'));$('#capture').onsubmit=e=>{e.preventDefault();attempt(capture)();};$('#capture-target').onchange=()=>{captureTarget=$('#capture-target').value;};$('#welcome-open').onclick=attempt(choose);$('#welcome-new').onclick=attempt(()=>create('note',''));$('#folder-label').onclick=()=>{selectedFolder='';renderTree();scheduleSessionSave();};$('#refresh').onclick=attempt(async()=>{await flush();homeLoading(false);homeLoad=null;homeCache=new Map();recentNotes=[];await persistSession();await refresh();
  if(active&&!dirty&&!notePaths().has(active)){
   const gone=active;
   await showHome();
@@ -984,6 +1057,8 @@ async function saveBeforeClose(){
  catch(error){
   if(!active||!dirty)throw error;
   document.body.inert=false;$('#toast').hidden=true;
+  // A native close request can arrive while comparing versions or in Settings.
+  document.querySelector('dialog[open]:not(#modal)')?.close();
   const answer=await modal({title:`Couldn’t save “${displayName(active)}”`,description:error.message,
    confirm:true,submit:'Save a copy',alternate:'Discard edits',cancel:'Keep editing'});
   if(!answer)return false;
@@ -1034,7 +1109,7 @@ document.addEventListener('keydown',attempt(async e=>{
  if(e.ctrlKey&&e.key==='Tab'){e.preventDefault();await cycleTab(e.shiftKey?-1:1);return;}
  if(e.altKey&&e.key==='Home'){e.preventDefault();hideMenu();if(active)await showHome();return;}
  if(e.ctrlKey&&!e.shiftKey&&e.key.toLowerCase()==='w'){e.preventDefault();if(active)await closeTab(active);return;}
- if(e.key==='F1'){e.preventDefault();$('#shortcuts').showModal();return;}
+ if(e.key==='F1'){e.preventDefault();showShortcuts();return;}
  if(e.ctrlKey&&!e.altKey){
   const key=e.key.toLowerCase();
   if(key==='k'||key==='p'||(key==='f'&&e.shiftKey)){e.preventDefault();await openSearch();return;}
@@ -1064,8 +1139,29 @@ document.addEventListener('keydown',attempt(async e=>{
   }
  }
 }));
-$('#show-shortcuts').onclick=()=>$('#shortcuts').showModal();
-$('#shortcuts-close').onclick=()=>$('#shortcuts').close();
+function setShortcutsPage(show){
+ $('#settings-heading').hidden=$('.settings-body').hidden=show;
+ $('#shortcuts').hidden=!show;
+ $('#settings-dialog').setAttribute('aria-labelledby',show?'shortcuts-title':'settings-title');
+}
+function showShortcuts(){
+ const dialog=$('#settings-dialog');
+ const fromSettings=dialog.open;
+ $('#shortcuts-back').hidden=!fromSettings;
+ setShortcutsPage(true);
+ if(!fromSettings)dialog.showModal();
+ $(fromSettings?'#shortcuts-back':'#shortcuts-close').focus();
+}
+function backToSettings(){
+ setShortcutsPage(false);
+ $('#show-shortcuts').focus();
+}
+$('#show-shortcuts').onclick=showShortcuts;
+$('#shortcuts-back').onclick=backToSettings;
+$('#settings-dialog').addEventListener('cancel',event=>{
+ if(!$('#shortcuts').hidden&&!$('#shortcuts-back').hidden){event.preventDefault();backToSettings();}
+});
+$('#shortcuts-close').onclick=()=>$('#settings-dialog').close();
 
 // Reflow wrapped lines after the sidebar opens, closes, or is resized.
 let pageWidth=0;
@@ -1096,7 +1192,9 @@ async function restoreWorkspace(next){
   const draft=captureDrafts.get(next.root);captureDrafts.delete(next.root);
   $('#capture-input').value=draft?.text||'';captureTarget=draft?.target||'';
   clearTimeout(captureTimer);$('#capture-status').replaceChildren();captureReady();
-  homeLoad=null;homeScroll=0;homeCache=new Map();
+  homeLoading(false);
+  for(const hint of document.querySelectorAll('.home-empty'))hint.hidden=true;
+  homeLoad=null;homeScroll=0;homeCache=new Map();recentNotes=[];
   for(const list of document.querySelectorAll('.home-list'))list.replaceChildren();
  }
  clearTimeout(sessionTimer);sessionReady=false;
@@ -1371,7 +1469,7 @@ function radioKeys(group,columns=1){
 $('#theme-mode').querySelectorAll('button').forEach(b=>b.onclick=()=>setAppearance({mode:b.dataset.mode}));
 $('#pure-black').onchange=e=>setAppearance({pureBlack:e.target.checked});
 radioKeys($('#theme-mode'));radioKeys($('#seed-grid'));radioKeys($('#style-grid'),4);
-$('#settings').onclick=()=>{renderAppearance();renderUpdate(updateState);$('#settings-dialog').showModal();$('#theme-mode [aria-checked="true"]')?.focus();};
+$('#settings').onclick=()=>{setShortcutsPage(false);renderAppearance();renderUpdate(updateState);$('#settings-dialog').showModal();$('#theme-mode [aria-checked="true"]')?.focus();};
 $('#settings-close').onclick=()=>$('#settings-dialog').close();
 window.stillEvents.accentColor?.(color=>{applyTheme(undefined,color);if($('#settings-dialog').open)renderAppearance();});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if($('#settings-dialog').open)renderAppearance();});
@@ -1387,12 +1485,14 @@ function stopSearchWorker(){
  searchWorker=null;workerBusy=false;searchRevision++;queuedEnter=null;
  setSearchPending(false);
 }
+const searchLoading=listLoader($('#search-results'));
 function setSearchPending(pending){
  searchPending=pending;
  const list=$('#search-results');
- list.inert=pending;list.setAttribute('aria-busy',pending);
+ list.inert=pending;searchLoading(pending);
  if(pending){
   $('#search-input').removeAttribute('aria-activedescendant');
+  $('#search-empty').hidden=true;
   $('#search-empty').textContent='Searching notes…';
  }
 }
@@ -1460,7 +1560,7 @@ function renderSearch(searchResults=[]){
   }
  }
  const empty=$('#search-empty');
- empty.textContent=searchLoad?'Searching notes…':searchResults.length?'':tokens.length?`No notes match “${query.trim()}”.`:searchIndex.some(b=>b.notes?.length)?'':'No notes yet. Open a notes folder to search it.';
+ empty.textContent=searchLoad?'Searching notes…':searchResults.length?'':tokens.length?`No notes match “${query.trim()}”.`:searchIndex.some(b=>b.notes?.length)?'':'No notes to search.';
  empty.hidden=!empty.textContent;
  setSearchActive(0,true);
  if(queuedEnter!==null&&count)chooseSearch(0,queuedEnter);
@@ -1471,10 +1571,6 @@ function setSearchActive(index,scroll=true){
  previous?.setAttribute('aria-selected','false');
  searchActive=Math.max(0,Math.min(index,searchOptions.length-1));
  const current=searchOptions[searchActive]?.option;
- if(current&&previous&&previous!==current){
-  const offset=previous.offsetTop-current.offsetTop;
-  current.style.setProperty('--lead-y',Math.max(-40,Math.min(40,offset))+'px');
- }
  current?.setAttribute('aria-selected','true');
  $('#search-link-hint').hidden=searchOptions[searchActive]?.line?.links.length!==1;
  if(current){$('#search-input').setAttribute('aria-activedescendant',current.id);if(scroll)current.scrollIntoView({block:'nearest'});}
@@ -1545,12 +1641,7 @@ function revealSearchLine(line,tokens){
  if(mode==='edit'){
   const start=lines.slice(0,line.line).reduce((n,l)=>n+l.length+1,0),end=start+lines[line.line].length;
   editor.focus({preventScroll:true});editor.setSelectionRange(start,end);
-  // The editor grows to fit its text, so the page scrolls rather than the textarea.
-  const mirror=document.createElement('div'),style=getComputedStyle(editor);
-  for(const p of ['fontFamily','fontSize','fontWeight','lineHeight','letterSpacing','paddingTop','paddingRight','paddingBottom','paddingLeft','borderTopWidth','borderLeftWidth','borderRightWidth','boxSizing','tabSize'])mirror.style[p]=style[p];
-  Object.assign(mirror.style,{position:'absolute',visibility:'hidden',whiteSpace:'pre-wrap',overflowWrap:'break-word',width:editor.clientWidth+'px',top:'0',left:'-9999px'});
-  mirror.textContent=editor.value.slice(0,start)+'\u200b';document.body.append(mirror);
-  const offset=mirror.scrollHeight;mirror.remove();
+  const offset=editorLineBottom(start);
   const top=editor.getBoundingClientRect().top-area.getBoundingClientRect().top+area.scrollTop+offset;
   area.scrollTop=Math.max(0,top-area.clientHeight/3);
   scheduleSessionSave();

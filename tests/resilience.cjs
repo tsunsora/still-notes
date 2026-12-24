@@ -84,12 +84,14 @@ const scenarios={
    assert.equal(await page.locator('#preview h1').textContent(),'Title','A byte order mark must not hide the first heading');
    await page.locator('#edit-mode').click();
    await type(page,'Three');await page.keyboard.press('Control+s');
-   await eventually(async()=>(await read('A.md')).includes('Three'),'Saved');
+   // A save briefly moves the original to recovery before linking its replacement.
+   await saved(page);
    assert.equal(await read('A.md'),'\uFEFF# Title\r\nOne\r\nTwo\r\nThree');
    await page.keyboard.type('!');await page.keyboard.press('Backspace');await saved(page);
    await row(page,'B.md').locator('.tree-open').click();await page.waitForFunction(()=>document.querySelector('#note-title').value==='B');
    await type(page,'Three');await page.keyboard.press('Control+s');
-   await eventually(async()=>await read('B.md')==='One\nTwo\nThree','Unix line endings stay as they were');
+   await saved(page);
+   assert.equal(await read('B.md'),'One\nTwo\nThree','Unix line endings stay as they were');
   });
  },
  async 'a note in another text encoding'(){
@@ -124,7 +126,11 @@ const scenarios={
    await fs.writeFile(path.join(root,'A.md'),'Changed elsewhere');
    await type(page,' unsaved');
    await page.waitForFunction(()=>document.querySelector('#save-state').textContent==='Not saved');
+   await page.locator('#conflict-compare').click();
+   await page.locator('#compare-dialog').waitFor();
    await page.evaluate(()=>window.still.window('close'));
+   await page.locator('#modal').waitFor();
+   assert.equal(await page.locator('dialog[open]').count(),1);
    await page.locator('#modal-alternate').click({timeout:3000});
    assert.equal(await app.waitExit(),0);
    assert.equal(await read('A.md'),'Changed elsewhere');

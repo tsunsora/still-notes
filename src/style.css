@@ -83,7 +83,6 @@ button [data-icon]{display:flex}
 .tab{position:relative;flex:0 0 auto;min-width:0;height:34px;display:flex;align-items:center;border-radius:10px;color:var(--text-2);font-size:13px;-webkit-app-region:no-drag}
 .tab:hover{background:var(--hover);color:var(--text)}
 .tab.selected{background:var(--card);color:var(--text);box-shadow:0 1px 4px #0001,0 0 0 1px var(--divider)}
-.tab.selected:after{content:"";pointer-events:none;position:absolute;bottom:0;left:calc(50% - 10px);width:20px;height:2px;border-radius:3px;background:var(--accent)}
 .tab.selected .tab-icon,#home-tab.selected [data-icon]{color:var(--accent)}
 #tabs :focus-visible,#home-tab:focus-visible{outline-offset:-2px}
 #tab-overflow{border:1px solid var(--divider)}
@@ -134,7 +133,6 @@ main{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;bac
 .tree-row{position:relative;display:flex;align-items:center;min-height:36px;margin:3px 0;border-radius:9px;transition:background-color var(--fast) var(--ease)}
 .tree-row:hover{background:var(--hover)}
 .tree-row.active{background:var(--selected);color:var(--on-selected)}
-.tree-row.active .item-icon{color:var(--accent)}
 .tree-row.folder-selected:not(.active){background:color-mix(in srgb,var(--md-sys-color-on-surface) 5%,transparent)}
 .tree-row.folder-selected .label,.tree-row.folder-selected .item-icon{color:var(--text)}
 .tree-open{flex:1;min-width:0;height:36px;justify-content:flex-start;gap:10px;padding:0 6px 0 12px;font-size:14px;border-radius:9px;cursor:pointer}
@@ -146,7 +144,6 @@ main{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;bac
 .folder-expanded .folder-chevron{transform:rotate(90deg)}
 .folder-chevron svg.material-icon{width:14px;height:14px}
 .tree-row[data-type=folder] .tree-open{font-weight:600}
-.tree-row.active:before{position:absolute;content:"";width:3px;height:18px;left:1px;top:9px;background:var(--accent);border-radius:4px}
 .tree-open:focus-visible,.tree-row>.more:focus-visible{outline-offset:-2px}
 .item-icon{display:flex;align-items:center;flex:none;color:var(--text-2)}
 .item-icon svg.material-icon{width:18px;height:18px}
@@ -202,7 +199,8 @@ header{min-height:60px;flex:none;display:flex;align-items:center;gap:16px;paddin
 .note-location [data-icon]{display:flex}
 .note-location svg.material-icon{width:17px;height:17px}
 #breadcrumb{min-width:0;font-size:13px;white-space:pre;overflow:hidden;text-overflow:ellipsis}
-#note-controls{display:flex;align-items:center;gap:8px;flex:none}
+@media(min-width:781px){.note-location.at-root{display:none}}
+#note-controls{margin-left:auto;display:flex;align-items:center;gap:8px;flex:none}
 .view-toggle{margin-right:8px}
 .view-toggle svg.material-icon{width:16px;height:16px}
 #note-pin svg.material-icon{width:18px;height:18px}
@@ -221,6 +219,8 @@ header{min-height:60px;flex:none;display:flex;align-items:center;gap:16px;paddin
 
 /* Save state always has a readable label, even while a write is pending. */
 #save-state{display:flex;align-items:center;gap:7px}
+#save-state.faded{opacity:0}
+@media(prefers-reduced-motion:no-preference){#save-state.faded{transition:opacity 260ms var(--ease)}}
 #save-state:before{content:"";width:10px;height:6px;border:solid var(--accent);border-width:0 0 1.6px 1.6px;transform:translateY(-1px) rotate(-45deg)}
 #save-state.pending:before{width:6px;height:6px;background:var(--accent);border:0;border-radius:50%;transform:none}
 #save-state.error{color:var(--md-sys-color-error);font-weight:600}
@@ -239,14 +239,14 @@ header{min-height:60px;flex:none;display:flex;align-items:center;gap:16px;paddin
 .welcome-secondary{height:40px;padding:0 24px;border-radius:20px;font-size:14px;color:var(--accent);font-weight:600}
 
 /* The page. */
-#document{flex:1;min-height:0;display:flex;flex-direction:column}
+#document,#note-body{flex:1;min-height:0;display:flex;flex-direction:column}
 #writing-area{outline:none;flex:1;overflow-y:auto;scrollbar-gutter:stable}
 .page{width:min(100%,820px);margin:0 auto;padding:clamp(24px,4.5cqw,52px) clamp(24px,5.5cqw,52px) 80px}
-#note-title{width:100%;border:0;background:transparent;color:var(--text);font:600 clamp(26px,4.2cqw,36px)/1.25 var(--display);letter-spacing:-.03em;padding:0 0 8px;margin:0 0 16px;outline:none;border-bottom:1px solid transparent;text-overflow:ellipsis}
+#note-title{width:100%;border:0;background:transparent;color:var(--text);font:600 clamp(26px,4.2cqw,36px)/1.25 var(--display);letter-spacing:-.03em;padding:0 0 5px;margin:0 0 10px;outline:none;border-bottom:1px solid transparent;text-overflow:ellipsis}
 #note-title:hover{border-color:var(--divider)}
 #note-title:focus{border-color:var(--accent)}
 #note-title::placeholder{color:var(--text-3)}
-#format-bar{display:flex;gap:3px;align-items:center;margin:0 0 26px;width:fit-content;padding:4px;background:var(--card);border:1px solid var(--divider);border-radius:12px}
+#format-bar{display:flex;gap:3px;align-items:center;margin:0 0 16px -6px;width:fit-content}
 #format-bar button{width:32px;height:32px;color:var(--text-2);gap:0}
 #format-bar button:hover{color:var(--accent)}
 #format-bar button:focus-visible{outline-offset:-2px}
@@ -325,10 +325,18 @@ dialog :is(h2,p),#toast{overflow-wrap:anywhere}
 #modal-error,#repositories-error{margin:12px 0 0;padding:8px 12px;border-radius:8px;font-size:13px;background:var(--md-sys-color-error-container);color:var(--md-sys-color-on-error-container)}
 #toast{position:fixed;bottom:48px;left:50%;transform:translateX(-50%);z-index:8;max-width:640px;padding:14px 16px;border-radius:8px;font-size:14px;line-height:1.45;background:var(--md-sys-color-inverse-surface);color:var(--md-sys-color-inverse-on-surface);box-shadow:0 4px 16px color-mix(in srgb,#000 24%,transparent)}
 
-/* Notes folders. */
+/* Notebooks. */
 #repositories-dialog{width:min(500px,90vw)}
 #repositories-list{display:flex;flex-direction:column;gap:4px;max-height:50vh;overflow-y:auto;margin:0 -8px 20px}
-.repository-row{display:flex;align-items:center;gap:4px}
+.repository-row{position:relative;display:flex;align-items:center;gap:4px}
+.repository-row:has(#remove-notebook)>.repository-option,.repository-row:has(#remove-notebook)>.repository-remove{display:none}
+#remove-notebook{display:flex;align-items:center;gap:6px;width:100%;background:var(--field);border-radius:12px;padding:10px 12px;font-size:13px}
+#remove-question{flex:1;margin:0;overflow-wrap:anywhere;line-height:1.5}
+#remove-notebook button{padding:8px 10px;font-weight:600}
+#remove-confirm{color:var(--accent)}
+/* Let the primary button cover indent and gaps. Secondary actions stay on top. */
+.tree-open:after,.repository-option:after,.home-row:after{content:"";position:absolute;inset:0}
+.tree-row>.more,.repository-remove,.pin-toggle{position:relative;z-index:1}
 .repository-option{flex:1;min-width:0;justify-content:flex-start;gap:12px;padding:12px;border-radius:16px;text-align:left}
 .repository-option>[data-icon],.repository-option>svg{color:var(--text-2)}
 .repository-option[aria-current=true]{background:var(--selected);color:var(--on-selected)}
@@ -358,7 +366,9 @@ dialog :is(h2,p),#toast{overflow-wrap:anywhere}
 .settings-section,#show-shortcuts{padding:20px;border-radius:16px;background:var(--rail);border:1px solid var(--divider);min-width:0}
 #show-shortcuts{width:100%;justify-content:space-between;padding:0 18px;height:52px;font-size:14px;font-weight:600;border-radius:14px}
 #show-shortcuts:hover{background:var(--field)}
-#shortcuts{width:min(760px,94vw)}
+#shortcuts{overflow-y:auto;padding:4px 8px 4px 4px}
+#shortcuts-back{height:30px;padding:0 10px;color:var(--accent);font-size:14px;font-weight:600}
+#shortcuts-title{flex:1}
 .shortcut-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 36px}
 .shortcut-groups h3{margin:0 0 12px;color:var(--accent);font-size:15px;font-weight:600}
 .shortcut-groups section:nth-child(n+3){padding-top:16px;border-top:1px solid var(--divider)}
@@ -366,7 +376,6 @@ dialog :is(h2,p),#toast{overflow-wrap:anywhere}
 #shortcuts dd{display:flex;gap:4px;margin:0;justify-content:flex-end}
 #shortcuts kbd,#show-shortcuts kbd{background:var(--page);font-size:12px;color:var(--text-2);padding:2px 7px}
 @media(max-width:780px),(max-height:520px){
- #shortcuts{padding:18px}
  #shortcuts dl{font-size:13px;gap:6px 8px}
  #shortcuts kbd{padding-inline:5px}
  .shortcut-groups{gap:14px 28px}
@@ -468,7 +477,7 @@ dialog input[role=switch]:disabled{opacity:.38;cursor:default}
  #note-controls{gap:6px}
  .view-toggle{margin-right:4px}
  .page{padding:24px 20px 54px}
- #format-bar{gap:2px;margin-bottom:20px}
+ #format-bar{gap:2px;margin-bottom:12px}
  #format-bar button{width:31px}
  footer{padding:0 16px}
 }
@@ -487,8 +496,6 @@ dialog input[role=switch]:disabled{opacity:.38;cursor:default}
  @keyframes reveal-tools{from{opacity:0;clip-path:inset(0 0 100%)}to{opacity:1;clip-path:inset(0)}}
  .seed[aria-checked=true]>svg{animation:fade-in 150ms var(--ease)}
  .palette-style[aria-checked=true] .seed-swatch{transform:translateY(-1px)}
- .tab.selected:after{animation:underline 180ms var(--ease)}
- .tree-row.active:before,.search-option[aria-selected=true]:before{animation:selection 155ms var(--ease)}
  .view-toggle:before,.segmented:before{transition:transform 185ms var(--ease)}
  .home-icon,.home-day,.seed-swatch{transition:transform 160ms var(--ease)}
  .home-row:is(:hover,:focus-visible) :is(.home-icon,.home-day){transform:translateY(-2px)}
@@ -498,8 +505,6 @@ dialog input[role=switch]:disabled{opacity:.38;cursor:default}
  #save-state:not(.pending,.error):before{animation:checked 180ms var(--ease)}
  dialog input[role=switch]{transition:background-color 160ms var(--ease),border-color 160ms var(--ease)}
  dialog input[role=switch]:before{transition:transform 180ms var(--ease),background-color 160ms var(--ease)}
- @keyframes underline{from{transform:translateX(var(--lead-x,0px)) scaleX(.5);opacity:0}}
- @keyframes selection{from{transform:translateY(var(--lead-y,0px)) scaleY(.6);opacity:0}}
  @keyframes confirmation{from{transform:translateY(-3px);opacity:0}}
  @keyframes checked{from{transform:translateY(-1px) rotate(-45deg) scale(.5);opacity:0}}
  dialog[open]{animation:dialog-in 220ms var(--ease)}
@@ -530,10 +535,19 @@ kbd{font:inherit;font-size:11px;padding:1px 6px;border-radius:6px;border:1px sol
 #search-input:focus-visible{outline:none}
 #search-input::placeholder{color:var(--text-3)}
 .search-heading{margin:12px 14px 4px;font-size:12px;font-weight:600;color:var(--text-2)}
+/* Static placeholders. Each layer repeats once per note row. */
+.loading-rows:before{
+ content:"";display:block;pointer-events:none;--row-height:54px;
+ height:calc(3 * var(--row-height));
+ background:
+  linear-gradient(transparent calc(50% - 10px),var(--hover) 0 calc(50% + 10px),transparent 0) 4px 0 / 17px var(--row-height) repeat-y,
+  linear-gradient(transparent calc(50% - 12px),var(--hover) 0 calc(50% - 2px),transparent 0) 38px 0 / 33% var(--row-height) repeat-y,
+  linear-gradient(transparent calc(50% + 5px),var(--hover) 0 calc(50% + 12px),transparent 0) 38px 0 / 62% var(--row-height) repeat-y;
+}
+#search-results.loading-rows{padding-left:14px}
 #search-results{flex:1;min-height:0;overflow-y:auto;padding:4px 0;scrollbar-gutter:stable}
 .search-option{position:relative;display:flex;align-items:center;gap:12px;border-radius:10px;cursor:pointer;color:var(--text)}
 .search-option[aria-selected=true]{background:var(--selected);color:var(--on-selected)}
-.search-option[aria-selected=true]:before{content:"";pointer-events:none;position:absolute;width:3px;height:18px;left:2px;border-radius:4px;background:var(--accent)}
 .search-note{min-height:48px;padding:8px 14px;margin-top:6px}
 .search-icon{display:flex;color:var(--text-2)}
 .search-icon svg{width:20px;height:20px}
@@ -567,21 +581,23 @@ kbd{font:inherit;font-size:11px;padding:1px 6px;border-radius:6px;border:1px sol
 #preview img.missing{display:inline-block;padding:10px 14px;border:1px dashed var(--hairline);color:var(--text-2);font-size:14px}
 
 /* Headings beside the page. Only as wide as the margin the page leaves free. */
-#document{position:relative}
-#outline{position:absolute;top:32px;right:18px;bottom:54px;width:min(210px,calc(50cqw - 390px));overflow-y:auto;border-left:1px solid var(--divider);padding:2px 0;height:max-content;max-height:calc(100% - 90px)}
+#note-body{position:relative}
+#outline-toggle[aria-expanded=true]{background:var(--selected);color:var(--on-selected)}
+#outline{position:absolute;top:32px;right:18px;bottom:16px;width:min(210px,calc(50cqw - 390px));overflow-y:auto;border-left:1px solid var(--divider);padding:2px 0;height:max-content;max-height:calc(100% - 48px)}
 #outline button{width:100%;display:block;padding:6px 8px 6px 14px;border-radius:0 8px 8px 0;text-align:left;font-size:13px;line-height:1.4;color:var(--text-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #outline button[data-depth="1"]{padding-left:26px}
 #outline button[data-depth="2"]{padding-left:38px}
 #outline button:hover{color:var(--text)}
-#outline button[aria-current]{color:var(--accent);font-weight:600;box-shadow:inset 2px 0 var(--accent)}
+#outline button[aria-current]{color:var(--accent);font-weight:600;background:var(--hover)}
 #outline button:focus-visible{outline-offset:-2px}
 @container workspace (max-width:1059px){#outline{display:none}}
 
 /* A save another program interrupted. */
-#conflict{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;padding:9px 14px 9px 24px;background:color-mix(in srgb,var(--md-sys-color-error) 9%,var(--page));border-bottom:1px solid color-mix(in srgb,var(--md-sys-color-error) 30%,transparent);font-size:13px}
+#conflict{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;padding:6px 12px 6px 20px;background:color-mix(in srgb,var(--md-sys-color-error) 9%,var(--page));border-top:1px solid color-mix(in srgb,var(--md-sys-color-error) 30%,transparent);font-size:13px}
+#conflict:not([hidden])+footer{display:none}
 #conflict p{flex:1 1 240px;margin:0;line-height:1.45}
 #conflict div{display:flex;flex-wrap:wrap;gap:4px;margin-left:-10px}
-#conflict button{min-height:32px;padding:0 10px;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+#conflict button{min-height:32px;padding:0 8px;font-weight:600;text-decoration:underline;text-underline-offset:3px}
 #conflict button:hover{background:color-mix(in srgb,currentColor 12%,transparent)}
 #compare-dialog{width:min(760px,94vw);max-height:calc(100vh - 32px)}
 #compare-dialog[open]{display:flex;flex-direction:column}

@@ -37,10 +37,10 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
   await $('#sidebar-resize').press('End');
   await checkFit(['#titlebar','#note-header','#note-controls','#format-bar','#writing-area','footer']);
   const gaps=await $('#note-controls').evaluate(el=>{
-   const [view,pin,menu]=Array.from(el.children,b=>b.getBoundingClientRect());
-   return [pin.left-view.right,menu.left-pin.right];
+   const buttons=[...el.children].filter(b=>b.getClientRects().length).map(b=>b.getBoundingClientRect());
+   return buttons.slice(1).map((b,i)=>b.left-buttons[i].right);
   });
-  assert(gaps.every(g=>g>=6),'Adjacent note actions need space');
+  assert(gaps.length>=2&&gaps.every(g=>g>=6),'Adjacent note actions need space');
   await $('#editor').focus();
   await page.evaluate(()=>document.querySelector('#editor').setSelectionRange(2,8));
   await key('F6');await focus('.tree-row.active .tree-open');
@@ -68,6 +68,11 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
   assert(await $('.icon-choice').nth(6).evaluate(el=>el===document.activeElement));
   await key('Escape');
   await $('#settings').click();
+  await $('#show-shortcuts').click();await $('#shortcuts').waitFor();
+  assert.equal(await $('dialog[open]').count(),1);
+  assert(await $('.settings-body').isHidden());
+  await key('Escape');await focus('#show-shortcuts');
+  await $('#show-shortcuts').click();await $('#shortcuts-back').click();await focus('#show-shortcuts');
   await checkFit(['#settings-dialog','.settings-body','#style-grid','.settings-side']);
   assert(await $('.settings-body').evaluate(el=>el.scrollHeight<=el.clientHeight+1),'Default settings fit at the minimum height');
   await $('#style-grid [aria-checked=true]').press('ArrowDown');

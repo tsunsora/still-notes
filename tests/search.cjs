@@ -20,6 +20,23 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
   const search=async query=>{await page.locator('#search-input').fill(query);await page.waitForFunction(q=>document.querySelector('#search-input').value===q&&document.querySelector('#search-empty').textContent!=='Searching notes…',query);};
   const open=async()=>{await page.keyboard.press('Control+k');await page.locator('#search-dialog[open]').waitFor();await page.waitForFunction(()=>document.activeElement===document.querySelector('#search-input'));};
 
+  // Delay a cold index. A placeholder must never be an actionable result.
+  await page.evaluate(()=>{
+   const fetch=window.fetch;
+   window.fetch=async function(url,init,...args){
+    if(String(url).endsWith('/call')&&typeof init?.body==='string'&&JSON.parse(init.body).name==='search-index'){
+     window.fetch=fetch;
+     await new Promise(resolve=>window.resumeIndex=resolve);
+    }
+    return fetch.call(this,url,init,...args);
+   };
+  });
+  await open();
+  await page.locator('#search-results.loading-rows').waitFor();
+  assert.equal(await options().count(),0);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(()=>!document.querySelector('#search-results').classList.contains('loading-rows'));
+  await page.evaluate(()=>window.resumeIndex());
   // The title-bar button and Ctrl+K open it; an empty query lists recent notes from every notebook.
   await page.locator('#search-open').click();await page.locator('#search-dialog[open]').waitFor();
   await page.waitForFunction(()=>document.querySelectorAll('#search-results .search-note').length===3);

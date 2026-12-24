@@ -66,7 +66,7 @@
 #capture-status button{height:26px;padding:0 4px;font-weight:600;text-decoration:underline;text-underline-offset:3px;max-width:60%;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .home-grid{display:grid;grid-template-columns:minmax(0,1.46fr) minmax(300px,1fr);gap:clamp(30px,4.2cqw,56px);align-items:start}
 .home-grid>section{padding-top:18px;min-width:0}
-.home-aside{display:grid;grid-template-columns:minmax(0,1fr);min-width:0;padding:20px clamp(18px,2.3cqw,26px);border-radius:18px;background:var(--card);border:1px solid var(--divider)}
+.home-aside{display:grid;grid-template-columns:minmax(0,1fr);min-width:0;padding-top:18px}
 .home-aside section+section{margin-top:16px;padding-top:20px;border-top:1px solid var(--divider)}
 #home h2{display:flex;align-items:center;gap:10px;margin:0 0 10px;font:600 19px/1.4 var(--display);letter-spacing:-.02em}
 #home h2>[data-icon]{display:flex;color:var(--accent)}
@@ -78,14 +78,19 @@
 .home-list li:is(:hover,:focus-within):before{background:color-mix(in srgb,var(--text) 5%,transparent)}
 .home-row{flex:1;min-height:56px;justify-content:flex-start;gap:14px;padding:9px 0;text-align:left;min-width:0}
 .home-row:hover{background:none}
+.home-row:after{inset:0 -10px}
+#home-recent.loading-rows:before{--row-height:64px}
+@media(hover:hover){
+ .home-list li:not(:hover,:focus-within) .pin-toggle[aria-pressed=false]{opacity:0}
+}
 .home-row:focus-visible{outline-offset:0}
-.home-icon,.home-day{display:flex;align-items:center;justify-content:center;flex:none;width:38px;height:40px;background:var(--icon-bg);color:var(--accent);border-radius:11px}
+.home-icon,.home-day{display:flex;align-items:center;justify-content:center;flex:none;width:26px;height:36px;color:var(--text-2)}
 .home-row-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
 .home-primary,.home-secondary{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .home-primary{font-size:15px;font-weight:600;color:var(--text);line-height:1.4}
 .home-secondary{font-size:13px;line-height:1.4;color:var(--text-2)}
 #home-recent .home-row{min-height:70px}
-#home-recent li+li:after{content:"";position:absolute;top:0;left:52px;right:0;height:1px;background:var(--divider)}
+#home-recent li+li:after{content:"";pointer-events:none;position:absolute;top:0;left:40px;right:0;height:1px;background:var(--divider)}
 .home-time{font-size:12px;color:var(--text-3);font-variant-numeric:tabular-nums;white-space:nowrap}
 .pin-toggle{width:32px;height:32px;color:var(--text-3);flex:none}
 .pin-toggle[aria-pressed=true],#note-pin[aria-pressed=true]{color:var(--accent)}
@@ -97,7 +102,7 @@
 #home-pinned .home-icon{width:26px;height:30px;background:none}
 #home-pinned .home-primary{font-size:14px}
 #home-pinned .home-secondary{font-size:12px}
-.home-day{flex-direction:column;gap:2px;font:600 16px/1.05 var(--display);color:var(--text-2);background:var(--card);border:1px solid var(--divider);border-radius:8px}
+.home-day{width:38px;height:40px;flex-direction:column;gap:2px;font:600 16px/1.05 var(--display);color:var(--text-2);border-radius:8px}
 .home-day small{font-size:10px;text-transform:uppercase;letter-spacing:.04em}
 .home-day.today{background:var(--accent);color:var(--md-sys-color-on-primary);border:0}
 .home-detail{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;color:var(--text-2)}
@@ -125,7 +130,7 @@
 }
 @container home (max-width:740px){
  .home-grid{grid-template-columns:minmax(0,1fr);gap:24px}
- .home-grid>section{padding-top:0}
+ .home-grid>section,.home-aside{padding-top:0}
  #home-recent .home-row{min-height:60px}
  #capture-target{max-width:128px}
  .horizon{width:min(56%,calc(100% - 286px))}
@@ -146,12 +151,12 @@
  .home-row{gap:10px}
  .home-time{font-size:11px}
  .home-primary{font-size:14px}
- #home-recent li+li:after{left:48px}
+ #home-recent li+li:after{left:36px}
  #capture-status{margin-block:2px}
 }
 @container home (max-width:400px){
- #home-recent .home-row{display:grid;grid-template-columns:36px minmax(0,1fr);gap:2px 10px;min-height:76px}
- #home-recent .home-icon{grid-row:span 2;width:36px}
+ #home-recent .home-row{display:grid;grid-template-columns:26px minmax(0,1fr);gap:2px 10px;min-height:76px}
+ #home-recent .home-icon{grid-row:span 2;width:26px}
  .home-time{grid-column:2}
  .home-row-text{gap:2px}
  .home-list li{gap:4px}

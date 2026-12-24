@@ -26,6 +26,9 @@ const PIXEL=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   assert.equal((await app.call('image','..\\profile\\settings.json')).ok,false);
   assert.equal((await app.call('image','..\\x.png')).ok,false);
   await $('#outline').waitFor();
+  await $('#outline-toggle').click();assert(await $('#outline').isHidden());
+  assert.equal(await $('#outline-toggle').getAttribute('aria-expanded'),'false');
+  await $('#outline-toggle').click();await $('#outline').waitFor();
   assert.deepEqual(await $('#outline button').allTextContents(),['Soil','Tools']);
   const fits=await page.evaluate(()=>document.querySelector('#outline').getBoundingClientRect().left>=document.querySelector('#preview').getBoundingClientRect().right+8);
   assert(fits,'The outline stays clear of the text');
@@ -44,10 +47,14 @@ const PIXEL=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   await page.keyboard.press('Control+z');await page.keyboard.press('Control+z');
   assert((await editor.inputValue()).startsWith('1. one\n2. two\n3. deep'),'List edits can be undone');
   await editor.fill('a\nmine\nc');await page.keyboard.press('Control+s');await page.waitForFunction(()=>document.querySelector('#save-state').textContent==='Saved');
-  // Conflict
+  // A conflict uses the status area without moving the text.
+  const lineTop=await editor.evaluate(el=>el.getBoundingClientRect().top);
   await fs.writeFile(file,'a\ntheirs\nc');
   await page.keyboard.press('End');await page.keyboard.type('!');
   await $('#conflict').waitFor();assert.equal(await $('#toast').isVisible(),false,'The bar replaces the passing message');
+  assert.equal(await editor.evaluate(el=>el.getBoundingClientRect().top),lineTop);
+  assert(await $('#conflict').evaluate(bar=>bar.getBoundingClientRect().top>=document.querySelector('#writing-area').getBoundingClientRect().bottom-1));
+  assert(await $('footer').isHidden());
   await $('#conflict-compare').click();await $('#compare-dialog').waitFor();
   assert.deepEqual(await $('.compare-theirs span:last-child').allTextContents(),['theirs','c']);
   assert.equal(await $('.compare-mine').count(),2);
@@ -59,7 +66,16 @@ const PIXEL=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   assert.equal(await $('#conflict').isVisible(),false);
   assert.equal(await fs.readFile(path.join(root,'Beds (copy).md'),'utf8'),(await editor.inputValue()).replaceAll('\n','\r\n'),'A copy keeps the line endings');
   await $('.note-tab .tab-open').first().click();await page.waitForFunction(()=>document.querySelector('#editor').value==='a\ntheirs\nc');
-  await fs.writeFile(file,'newer');await editor.focus();await page.keyboard.type('x');await $('#conflict').waitFor();
+  // In a compact window the warning wraps. It must not cover a partially visible last line.
+  await app.win('setBounds',{x:0,y:0,width:680,height:480});
+  await page.waitForFunction(()=>innerWidth<=700);
+  await fs.writeFile(file,'newer');
+  await editor.fill('Walking by the river.\n'.repeat(45)+'Final line.');
+  await page.keyboard.press('Control+End');await page.keyboard.type('!');
+  await $('#conflict').waitFor();
+  assert(await editor.evaluate(el=>el.selectionStart===el.value.length&&
+   el.getBoundingClientRect().bottom<=document.querySelector('#conflict').getBoundingClientRect().top+1),
+   'The last line and cursor stay visible above the warning');
   await $('#conflict-theirs').click();await $('#modal-submit').click();
   await page.waitForFunction(()=>document.querySelector('#editor').value==='newer'&&document.querySelector('#conflict').hidden);
   assert.deepEqual(errors,[]);
