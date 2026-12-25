@@ -14,8 +14,9 @@
  --md-sys-color-inverse-surface:#dee3e5;--md-sys-color-inverse-on-surface:#2c3133;--md-sys-color-inverse-primary:#196779;--md-sys-color-scrim:#000000;
 
  /* App roles, all derived from the scheme. */
- --rail:var(--md-sys-color-surface-container);
+ --rail:color-mix(in srgb,var(--md-sys-color-surface-container) 70%,var(--md-sys-color-surface));
  --page:var(--md-sys-color-surface);
+ --book:Georgia,"Times New Roman",serif;
  --text:var(--md-sys-color-on-surface);
  --text-2:var(--md-sys-color-on-surface-variant);
  --text-3:color-mix(in srgb,var(--text-2) 93%,var(--page));
@@ -30,17 +31,21 @@
  --on-selected:var(--md-sys-color-on-secondary-container);
  --accent:var(--md-sys-color-primary);
  --focus:var(--md-sys-color-primary);
- --menu:var(--md-sys-color-surface-container-high);
+ --menu:var(--md-sys-color-surface-container-low);
  --field:var(--md-sys-color-surface-container-highest);
 
  --ease:cubic-bezier(.22,1,.36,1);
  --fast:130ms;--menu-in:155ms;--slow:220ms;
- --titlebar-height:52px;--sidebar-width:280px;
+ --titlebar-height:48px;--sidebar-width:280px;
 
  font-family:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;font-size:16px;color-scheme:dark;
  accent-color:var(--md-sys-color-primary);caret-color:var(--md-sys-color-primary);
 }
-[data-theme=light]{--card:var(--md-sys-color-surface-container-lowest);--divider:color-mix(in srgb,var(--hairline) 42%,transparent)}
+[data-theme=light]{
+ --page:color-mix(in srgb,#fffdf8 72%,var(--md-sys-color-surface));
+ --rail:color-mix(in srgb,#f4f2ed 65%,var(--md-sys-color-surface-container));
+ --menu:var(--md-sys-color-surface-container-lowest);
+ --card:var(--md-sys-color-surface-container-lowest);--divider:color-mix(in srgb,var(--hairline) 53%,transparent)}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 ::selection{background:var(--md-sys-color-primary-container);color:var(--md-sys-color-on-primary-container)}
@@ -48,7 +53,7 @@ body{margin:0;min-height:100vh;color:var(--text);
  /* Windows 11 acrylic shows faintly through the rail; one flat tint, no gradient. */
  background:color-mix(in srgb,var(--rail) 94%,transparent)}
 button,input,textarea,select{font:inherit;color:inherit}
-button{border:0;background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;border-radius:8px}
+button{border:0;background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;border-radius:7px}
 button:hover{background:var(--hover)}
 button:disabled{opacity:.38;cursor:default}
 :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
@@ -73,7 +78,7 @@ button [data-icon]{display:flex}
 #titlebar button{-webkit-app-region:no-drag}
 #titlebar>.brand-mark{width:20px;height:20px;margin-right:5px}
 #browse-toggle{width:32px;height:32px;border-radius:10px}
-#browse-toggle[aria-pressed=true]{color:var(--text);background:var(--hover)}
+#browse-toggle[aria-pressed=true]{color:var(--accent)}
 #tabs{flex:0 1 auto;min-width:0;align-self:stretch;display:flex;align-items:center;gap:6px;padding:0 2px 0 8px}
 #open-tabs{--tab-gap:5px;--tab-min:122px;align-self:stretch;min-width:0;display:flex;gap:var(--tab-gap);align-items:center;overflow-x:auto;overflow-y:hidden;padding:0 2px;scrollbar-width:none}
 #open-tabs::-webkit-scrollbar{display:none}
@@ -82,7 +87,9 @@ button [data-icon]{display:flex}
 #open-tabs.paged .note-tab{flex:0 0 calc((100% + var(--tab-gap)) / var(--columns) - var(--tab-gap));max-width:none;scroll-snap-align:start}
 .tab{position:relative;flex:0 0 auto;min-width:0;height:34px;display:flex;align-items:center;border-radius:10px;color:var(--text-2);font-size:13px;-webkit-app-region:no-drag}
 .tab:hover{background:var(--hover);color:var(--text)}
-.tab.selected{background:var(--card);color:var(--text);box-shadow:0 1px 4px #0001,0 0 0 1px var(--divider)}
+.tab.selected{color:var(--text)}
+.tab.selected:after{content:"";position:absolute;bottom:0;left:10px;right:10px;height:2px;background:var(--accent);border-radius:2px;pointer-events:none}
+.tab.selected .tab-label{font-weight:600}
 .tab.selected .tab-icon,#home-tab.selected [data-icon]{color:var(--accent)}
 #tabs :focus-visible,#home-tab:focus-visible{outline-offset:-2px}
 #tab-overflow{border:1px solid var(--divider)}
@@ -113,25 +120,26 @@ button [data-icon]{display:flex}
 /* Shell. */
 .visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #app{position:relative;height:calc(100vh - var(--titlebar-height));display:flex;overflow:hidden}
-main{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;background:var(--page);border-top:1px solid var(--divider);border-left:1px solid var(--divider);border-top-left-radius:16px;overflow:hidden}
-.sidebar-hidden main{border-top-left-radius:0;border-left:0}
+main{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;background:var(--page);border-top:1px solid var(--divider);border-left:1px solid var(--divider);overflow:hidden}
+.sidebar-hidden main{border-left:0}
 
 /* Notes list: the folder tree, shown or hidden from the title bar. */
-#sidebar{width:var(--sidebar-width);min-width:var(--sidebar-width);flex:none;display:flex;flex-direction:column;padding:4px 10px 0;overflow:hidden;background:transparent}
+#sidebar{width:var(--sidebar-width);min-width:var(--sidebar-width);flex:none;display:flex;flex-direction:column;padding:12px 12px 0;overflow:hidden;background:transparent}
 .sidebar-hidden #sidebar{margin-left:calc(-1 * var(--sidebar-width));visibility:hidden;pointer-events:none}
 .brand-mark{object-fit:contain}
 [data-theme=light] .brand-mark,[data-theme=light] .welcome-mark{content:url("../docs/icon-light-mode.svg")}
-.section-label{display:flex;align-items:center;gap:5px;padding:6px 2px 10px}
-#folder-label{flex:1;font-size:14px;font-weight:600;color:var(--text-2);justify-content:flex-start;height:28px;padding:0 8px;border-radius:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.section-label{display:flex;align-items:center;gap:4px;padding:2px 0 10px}
+#folder-label{flex:1;font-size:12px;letter-spacing:.07em;text-transform:uppercase;font-weight:600;color:var(--text-2);justify-content:flex-start;height:28px;padding:0 8px;border-radius:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #folder-label.selected{color:var(--text)}
 .section-label .icon{width:30px;height:30px}
 #refresh{margin-left:8px;position:relative}
 #refresh:before{content:"";position:absolute;left:-7px;width:1px;height:16px;background:var(--divider)}
 .section-label svg.material-icon{width:18px;height:18px}
 #tree{flex:1;overflow-y:auto;overflow-x:hidden;padding:0 0 16px}
-.tree-row{position:relative;display:flex;align-items:center;min-height:36px;margin:3px 0;border-radius:9px;transition:background-color var(--fast) var(--ease)}
+.tree-row{position:relative;display:flex;align-items:center;min-height:36px;margin:1px 0;border-radius:7px;transition:background-color var(--fast) var(--ease)}
 .tree-row:hover{background:var(--hover)}
-.tree-row.active{background:var(--selected);color:var(--on-selected)}
+.tree-row.active{background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--text);font-weight:600}
+.tree-row.active .item-icon{color:var(--accent)}
 .tree-row.folder-selected:not(.active){background:color-mix(in srgb,var(--md-sys-color-on-surface) 5%,transparent)}
 .tree-row.folder-selected .label,.tree-row.folder-selected .item-icon{color:var(--text)}
 .tree-open{flex:1;min-width:0;height:36px;justify-content:flex-start;gap:10px;padding:0 6px 0 12px;font-size:14px;border-radius:9px;cursor:pointer}
@@ -190,7 +198,7 @@ main{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;bac
 
 /* Note header. */
 main{container:workspace / inline-size}
-header{min-height:60px;flex:none;display:flex;align-items:center;gap:16px;padding:0 18px 0 24px;border-bottom:1px solid var(--divider)}
+header{min-height:54px;flex:none;display:flex;align-items:center;gap:16px;padding:0 18px 0 24px}
 .note-location{flex:1;min-width:0;display:flex;align-items:center;gap:10px;color:var(--text-2)}
 .note-location [data-icon]{display:flex}
 .note-location svg.material-icon{width:17px;height:17px}
@@ -204,8 +212,8 @@ header{min-height:60px;flex:none;display:flex;align-items:center;gap:16px;paddin
 #note-pin svg.material-icon{width:18px;height:18px}
 
 /* The selected surface tracks both view and appearance choices. */
-.view-toggle,.segmented{position:relative;isolation:isolate;display:flex;padding:3px;border-radius:12px;background:var(--rail)}
-.view-toggle:before,.segmented:before{content:'';position:absolute;inset:3px auto 3px 3px;width:calc((100% - 6px) / 2);border-radius:9px;background:var(--selected);box-shadow:inset 0 0 0 1px var(--accent);z-index:-1}
+.view-toggle,.segmented{position:relative;isolation:isolate;display:flex;padding:3px;border-radius:9px;background:var(--rail)}
+.view-toggle:before,.segmented:before{content:'';position:absolute;inset:3px auto 3px 3px;width:calc((100% - 6px) / 2);border-radius:6px;background:var(--card);box-shadow:0 1px 3px #0001,0 0 0 1px var(--divider);z-index:-1}
 .segmented:before{width:calc((100% - 6px) / 3)}
 .view-toggle:has(#preview-mode.selected):before,.segmented:has([data-mode=light][aria-checked=true]):before{transform:translateX(100%)}
 .segmented:has([data-mode=dark][aria-checked=true]):before{transform:translateX(200%)}
@@ -213,7 +221,7 @@ header{min-height:60px;flex:none;display:flex;align-items:center;gap:16px;paddin
 .view-toggle button{width:66px}
 .segmented button{flex:1}
 .view-toggle button:hover,.segmented button:hover{background:none;color:var(--text)}
-.view-toggle .selected,.segmented [aria-checked=true]{color:var(--on-selected)}
+.view-toggle .selected,.segmented [aria-checked=true]{color:var(--accent);font-weight:600}
 
 /* Save state always has a readable label, even while a write is pending. */
 #save-state{display:flex;align-items:center;gap:7px}
@@ -227,28 +235,28 @@ header{min-height:60px;flex:none;display:flex;align-items:center;gap:16px;paddin
 /* Welcome. */
 #welcome{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:32px 24px 112px}
 .welcome-mark{width:62px;height:62px;object-fit:contain;margin-bottom:8px}
-#welcome h1{margin:0;font:600 32px/1.3 var(--display);letter-spacing:-.03em}
+#welcome h1{margin:0;font:400 40px/1.3 var(--book);letter-spacing:-.03em}
 #welcome{text-align:center}
-.primary{height:40px;padding:0 24px;border-radius:20px;font-size:14px;font-weight:600;background:var(--md-sys-color-primary);color:var(--md-sys-color-on-primary)}
+.primary{height:40px;padding:0 24px;border-radius:8px;font-size:14px;font-weight:600;background:var(--md-sys-color-primary);color:var(--md-sys-color-on-primary)}
 .primary:hover{background:color-mix(in srgb,var(--md-sys-color-primary) 88%,var(--md-sys-color-on-primary))}
 .primary.danger{background:var(--md-sys-color-error);color:var(--md-sys-color-on-error)}
 .primary.danger:hover{background:color-mix(in srgb,var(--md-sys-color-error) 88%,var(--md-sys-color-on-error))}
 #welcome .primary,.welcome-secondary{min-width:152px}
-.welcome-secondary{height:40px;padding:0 24px;border-radius:20px;font-size:14px;color:var(--accent);font-weight:600}
+.welcome-secondary{height:40px;padding:0 24px;border-radius:8px;font-size:14px;color:var(--accent);font-weight:600}
 
 /* The page. */
 #document,#note-body{flex:1;min-height:0;display:flex;flex-direction:column}
 #writing-area{outline:none;flex:1;overflow-y:auto;scrollbar-gutter:stable}
-.page{width:min(100%,820px);margin:0 auto;padding:clamp(24px,4.5cqw,52px) clamp(24px,5.5cqw,52px) 80px}
-#note-title{width:100%;border:0;background:transparent;color:var(--text);font:600 clamp(26px,4.2cqw,36px)/1.25 var(--display);letter-spacing:-.03em;padding:0 0 5px;margin:0 0 10px;outline:none;border-bottom:1px solid transparent;text-overflow:ellipsis}
+.page{width:min(100%,820px);margin:0 auto;padding:clamp(18px,3.6cqw,42px) clamp(24px,5.5cqw,52px) 80px}
+#note-title{width:100%;border:0;background:transparent;color:var(--text);font:400 clamp(28px,4.4cqw,42px)/1.25 var(--book);letter-spacing:-.035em;padding:0 0 8px;margin:0 0 20px;outline:none;border-bottom:1px solid transparent;text-overflow:ellipsis}
 #note-title:hover{border-color:var(--divider)}
 #note-title:focus{border-color:var(--accent)}
 #note-title::placeholder{color:var(--text-3)}
-#format-bar{display:flex;gap:3px;align-items:center;margin:0 0 16px -6px;width:fit-content}
+#format-bar{display:flex;gap:3px;align-items:center;margin:0 auto 0 -5px;width:fit-content}
 #format-bar button{width:32px;height:32px;color:var(--text-2);gap:0}
 #format-bar button:hover{color:var(--accent)}
 #format-bar button:focus-visible{outline-offset:-2px}
-#format-bar svg.material-icon{width:20px;height:20px}
+#format-bar svg.material-icon{width:18px;height:18px}
 .separator{width:1px;height:18px;margin:0 6px;background:var(--hairline)}
 #editor{width:100%;min-height:350px;field-sizing:content;border:0;padding:0;resize:none;outline:none;overflow:hidden;background:transparent;color:var(--text);font:17px/1.75 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;tab-size:2}
 #editor::placeholder{color:var(--text-3)}
@@ -284,10 +292,12 @@ header{min-height:60px;flex:none;display:flex;align-items:center;gap:16px;paddin
 #preview th{font-weight:600;color:var(--text-2);border-bottom-color:var(--md-sys-color-outline)}
 #preview img{max-width:100%;border-radius:8px}
 #preview hr{border:0;border-top:1px solid var(--hairline);margin:32px 0}
-footer{height:38px;border-top:1px solid var(--divider);flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font-size:12px;color:var(--text-2);font-variant-numeric:tabular-nums}
+.document-tools{order:1;min-height:46px;border-top:1px solid var(--divider);flex:none;display:flex;align-items:center;justify-content:flex-end;gap:18px;padding:5px 24px;font-size:12px;color:var(--text-2);font-variant-numeric:tabular-nums}
+
+footer{display:flex;align-items:center;gap:18px}
 
 /* Menus, dialogs and the snackbar. Depth from surface steps; a soft neutral shadow only on what floats. */
-#context{position:fixed;z-index:40;width:max-content;min-width:220px;max-width:min(360px,90vw);max-height:calc(100vh - 24px);overflow:auto;padding:6px;border-radius:14px;background:var(--menu);border:1px solid var(--divider);box-shadow:0 4px 16px color-mix(in srgb,var(--md-sys-color-shadow,#000) 24%,transparent)}
+#context{position:fixed;z-index:40;width:max-content;min-width:220px;max-width:min(360px,90vw);max-height:calc(100vh - 24px);overflow:auto;padding:6px;border-radius:10px;background:var(--menu);border:1px solid var(--divider);box-shadow:0 4px 16px color-mix(in srgb,var(--md-sys-color-shadow,#000) 24%,transparent)}
 #context hr{border:0;height:1px;margin:5px 10px;background:var(--divider)}
 #context button span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:left}
 /* The tab menu is where users can disambiguate truncated tab labels. */
@@ -302,30 +312,30 @@ footer{height:38px;border-top:1px solid var(--divider);flex:none;display:flex;al
 #context .danger:hover{background:color-mix(in srgb,var(--md-sys-color-error) 10%,transparent)}
 button[aria-expanded=true][aria-haspopup=menu]{background:var(--press);opacity:1}
 #context .danger,#context .danger svg.material-icon{color:var(--md-sys-color-error)}
-dialog{width:min(440px,90vw);padding:24px;border:none;border-radius:18px;background:var(--md-sys-color-surface-container-high);color:var(--text);box-shadow:0 8px 32px color-mix(in srgb,#000 28%,transparent)}
-dialog::backdrop{background:color-mix(in srgb,var(--md-sys-color-scrim) 40%,transparent)}
-dialog h2{margin:0 0 16px;font-size:22px;font-weight:600;line-height:1.3}
+dialog{width:min(440px,90vw);padding:24px;border:none;border-radius:14px;background:var(--menu);color:var(--text);box-shadow:0 14px 52px #0003,0 0 0 1px var(--divider)}
+dialog::backdrop{background:color-mix(in srgb,var(--md-sys-color-scrim) 32%,transparent)}
+dialog h2{margin:0 0 16px;font:400 27px/1.2 var(--book);letter-spacing:-.025em}
 dialog p{margin:0 0 16px;color:var(--text-2);font-size:14px;line-height:1.6}
 dialog label{display:block;margin-bottom:8px;font-size:13px}
-dialog input,dialog select{width:100%;padding:10px 12px;border:1px solid var(--md-sys-color-outline);border-radius:8px;background:transparent;color:var(--text);font-size:15px}
+dialog input,dialog select{width:100%;padding:10px 12px;border:1px solid var(--md-sys-color-outline);border-radius:8px;background:var(--card);color:var(--text);font-size:15px}
 dialog select option{background:var(--menu)}
 dialog :is(h2,p),#toast{overflow-wrap:anywhere}
 .icon-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 .icon-heading h2{margin:0 0 16px}
 .icon-heading .icon{margin:-4px -8px 0 0}
 .modal-buttons{display:flex;justify-content:flex-end;gap:8px;margin-top:24px}
-.modal-buttons button{white-space:nowrap;height:40px;padding:0 24px;border-radius:20px;font-size:14px;font-weight:600}
+.modal-buttons button{white-space:nowrap;height:40px;padding:0 24px;border-radius:8px;font-size:14px;font-weight:600}
 #modal-cancel{color:var(--accent)}
 /* Discarding sits apart from the two choices that keep the text. */
 #modal-alternate{margin-right:auto;padding:0 12px;margin-left:-12px;color:var(--md-sys-color-error)}
 .modal-buttons:has(#modal-alternate:not([hidden])) button:not(#modal-alternate){padding:0 16px}
-#modal-field{display:flex;align-items:center;border:1px solid var(--md-sys-color-outline);border-radius:8px}
+#modal-field{background:var(--card);display:flex;align-items:center;border:1px solid var(--md-sys-color-outline);border-radius:8px}
 #modal-field:focus-within{outline:2px solid var(--focus);outline-offset:-1px;border-color:transparent}
 #modal-prefix{flex:none;max-width:55%;padding-left:12px;color:var(--text-2);font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #modal-field #modal-input{flex:1;min-width:0;border:0;padding:10px 12px 10px 4px}
 #modal-prefix[hidden]+#modal-input{padding-left:12px}
 #modal-field #modal-input:focus-visible{outline:none}
-#modal-error,#repositories-error{margin:12px 0 0;padding:8px 12px;border-radius:8px;font-size:13px;background:var(--md-sys-color-error-container);color:var(--md-sys-color-on-error-container)}
+#modal-error,#repositories-error{margin:12px 0 0;padding:8px 12px;border-radius:8px;font-size:13px;background:color-mix(in srgb,var(--md-sys-color-error) 8%,var(--page));color:var(--md-sys-color-error)}
 #toast{position:fixed;bottom:48px;left:50%;transform:translateX(-50%);z-index:8;max-width:640px;padding:14px 16px;border-radius:8px;font-size:14px;line-height:1.45;background:var(--md-sys-color-inverse-surface);color:var(--md-sys-color-inverse-on-surface);box-shadow:0 4px 16px color-mix(in srgb,#000 24%,transparent)}
 
 /* Notebooks. */
@@ -371,6 +381,7 @@ dialog :is(h2,p),#toast{overflow-wrap:anywhere}
 #show-shortcuts{width:100%;justify-content:space-between;padding:0 8px;margin:16px 0 0 -8px;height:44px;font-size:14px;font-weight:500}
 #show-shortcuts:hover{background:var(--field)}
 #shortcuts{overflow-y:auto;padding:4px 8px 4px 4px}
+#shortcuts-close:focus-visible{outline-offset:-2px}
 #shortcuts-back{height:30px;padding:0 10px;color:var(--accent);font-size:14px;font-weight:600}
 #shortcuts-title{flex:1}
 .shortcut-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 36px}
@@ -387,7 +398,7 @@ dialog :is(h2,p),#toast{overflow-wrap:anywhere}
  .shortcut-groups section:nth-child(n+3){padding-top:12px}
 }
 .settings-section h3{margin:0 0 16px;font:600 17px/1.35 var(--display)}
-.settings-section .segmented{margin-bottom:16px;background:var(--field)}
+.settings-section .segmented{margin-bottom:16px;background:var(--rail)}
 .field-label{margin:0 0 8px;font-size:13px;font-weight:600;color:var(--text-2)}
 .color-label{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:22px 0 8px}
 #seed-name{margin:0;font-size:13px;color:var(--accent);font-weight:500}
@@ -428,7 +439,7 @@ dialog input[role=switch]:disabled{opacity:.38;cursor:default}
 #app-update[data-status=installing],#app-update[data-status=downloading]{opacity:1}
 @media(max-width:780px),(max-height:600px){
  #settings-dialog{padding:14px;max-height:calc(100vh - 20px);width:min(836px,calc(100vw - 20px))}
- #settings-dialog .icon-heading h2{font-size:20px;margin-bottom:10px}
+ #settings-dialog .icon-heading h2{font-size:23px;margin-bottom:10px}
  .settings-body{gap:18px}
  .settings-side{padding-left:16px}
  .settings-section h3{font-size:16px;margin-bottom:8px}
@@ -473,13 +484,18 @@ dialog input[role=switch]:disabled{opacity:.38;cursor:default}
  #note-controls{gap:6px}
  .view-toggle{margin-right:4px}
  .page{padding:24px 20px 54px}
- #format-bar{gap:2px;margin-bottom:12px}
- #format-bar button{width:31px}
- footer{padding:0 16px}
+ #format-bar{gap:1px}
+ #format-bar button{width:30px}
+ .document-tools{padding:4px 12px;gap:6px;min-height:42px}
+ #format-bar:not([hidden])+footer #save-state.faded{display:none}
+ #format-bar:not([hidden])+footer #save-state:not(.faded)+#word-count{display:none}
 }
 @container workspace (max-width:400px){
  .note-location [data-icon]{display:none}
- #format-bar .separator{margin:0 4px}
+ #format-bar .separator{margin:0 2px}
+ #format-bar button{width:28px}
+ .document-tools{flex-wrap:wrap}
+ #note-title{margin-bottom:12px}
  #editor,#preview{font-size:16px}
 }
 
@@ -514,14 +530,14 @@ dialog input[role=switch]:disabled{opacity:.38;cursor:default}
 }
 
 /* Search */
-.search-trigger{width:clamp(148px,17vw,230px);height:32px;margin:0;padding:0 6px 0 12px;justify-content:flex-start;gap:8px;border-radius:10px;border:1px solid var(--divider);background:var(--page);color:var(--text-2);font-size:13px}
+.search-trigger{width:clamp(144px,14vw,200px);height:32px;margin:0;padding:0 6px 0 12px;justify-content:flex-start;gap:8px;border-radius:7px;border:1px solid transparent;background:var(--hover);color:var(--text-2);font-size:13px}
 .search-trigger:hover{background:color-mix(in srgb,var(--field) 88%,var(--md-sys-color-on-surface))}
 .search-trigger svg.material-icon{width:18px;height:18px}
 .search-trigger-label{flex:1;text-align:left}
 kbd{font:inherit;font-size:11px;padding:1px 6px;border-radius:6px;border:1px solid var(--hairline);color:var(--text-3);white-space:nowrap}
-#search-dialog{width:min(640px,92vw);margin:12vh auto auto;padding:10px;border-radius:18px;max-height:min(620px,76vh);flex-direction:column}
+#search-dialog{width:min(640px,92vw);margin:12vh auto auto;padding:12px;border-radius:14px;max-height:min(620px,76vh);flex-direction:column}
 #search-dialog[open]{display:flex}
-#search-field{display:flex;align-items:center;gap:10px;padding:4px 4px 4px 14px;border-radius:11px;background:var(--page);color:var(--text-2)}
+#search-field{display:flex;align-items:center;gap:10px;padding:4px 6px 4px 14px;border-radius:8px;background:var(--rail);color:var(--text-2)}
 #search-field:focus-within{outline:2px solid var(--focus);outline-offset:-2px}
 #search-field>[data-icon] svg{width:20px;height:20px}
 #search-input{flex:1;min-width:0;height:40px;border:0;background:transparent;font-size:16px;color:var(--text)}
@@ -575,8 +591,8 @@ kbd{font:inherit;font-size:11px;padding:1px 6px;border-radius:6px;border:1px sol
 
 /* Headings beside the page. Only as wide as the margin the page leaves free. */
 #note-body{position:relative}
-#outline-toggle[aria-expanded=true]{background:var(--selected);color:var(--on-selected)}
-#outline{position:absolute;top:32px;right:18px;bottom:16px;width:min(210px,calc(50cqw - 390px));overflow-y:auto;border-left:1px solid var(--divider);padding:2px 0;height:max-content;max-height:calc(100% - 48px)}
+#outline-toggle[aria-expanded=true]{background:var(--icon-bg);color:var(--accent)}
+#outline{position:absolute;top:48px;right:18px;bottom:16px;width:min(210px,calc(50cqw - 390px));overflow-y:auto;border-left:1px solid var(--divider);padding:2px 0;height:max-content;max-height:calc(100% - 64px)}
 #outline button{width:100%;display:block;padding:6px 8px 6px 14px;border-radius:0 8px 8px 0;text-align:left;font-size:13px;line-height:1.4;color:var(--text-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #outline button[data-depth="1"]{padding-left:26px}
 #outline button[data-depth="2"]{padding-left:38px}
@@ -587,7 +603,7 @@ kbd{font:inherit;font-size:11px;padding:1px 6px;border-radius:6px;border:1px sol
 
 /* A save another program interrupted. */
 #conflict{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;padding:6px 12px 6px 20px;background:color-mix(in srgb,var(--md-sys-color-error) 9%,var(--page));border-top:1px solid color-mix(in srgb,var(--md-sys-color-error) 30%,transparent);font-size:13px}
-#conflict:not([hidden])+footer{display:none}
+#document:has(#conflict:not([hidden])) :is(footer,.document-tools:has(#format-bar[hidden])){display:none}
 #conflict p{flex:1 1 240px;margin:0;line-height:1.45}
 #conflict div{display:flex;flex-wrap:wrap;gap:4px;margin-left:-10px}
 #conflict button{min-height:32px;padding:0 8px;font-weight:600;text-decoration:underline;text-underline-offset:3px}

@@ -55,6 +55,7 @@ const PIXEL=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   assert.equal(await editor.evaluate(el=>el.getBoundingClientRect().top),lineTop);
   assert(await $('#conflict').evaluate(bar=>bar.getBoundingClientRect().top>=document.querySelector('#writing-area').getBoundingClientRect().bottom-1));
   assert(await $('footer').isHidden());
+  assert(await $('#format-bar').isVisible(),'A save conflict leaves editing tools available');
   await $('#conflict-compare').click();await $('#compare-dialog').waitFor();
   assert.deepEqual(await $('.compare-theirs span:last-child').allTextContents(),['theirs','c']);
   assert.equal(await $('.compare-mine').count(),2);

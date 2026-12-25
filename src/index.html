@@ -5,111 +5,53 @@
 <section id="home" aria-labelledby="home-title" hidden>
  <div class="home-page">
   <div class="home-head">
-    <svg class="horizon" viewBox="0 0 640 190" fill="none" stroke="none" aria-hidden="true">
-      <defs>
-        <linearGradient id="sky" x2="0" y2="1">
-          <stop stop-color="var(--sky)" stop-opacity="0"/>
-          <stop offset=".76" stop-color="var(--sky)" stop-opacity=".85"/>
-          <stop offset="1" stop-color="var(--sky)" stop-opacity=".24"/>
-        </linearGradient>
-        <linearGradient id="mist" x2="0" y2="1">
-          <stop stop-color="var(--ridge)"/>
-          <stop offset="1" stop-color="var(--sky)"/>
-        </linearGradient>
-        <radialGradient id="glow">
-          <stop stop-color="var(--sun)" stop-opacity=".45"/>
-          <stop offset="1" stop-color="var(--sun)" stop-opacity="0"/>
-        </radialGradient>
-        <path id="pine" d="M0 0l-2 8 1.1-.6-3.3 7.4 2.2-1-4.2 7.8 2.7-1.1-4.5 7.4 2.8-1L-10 35l4.1-1.2L-11 41l10-1v6h2v-6l10 1-5.4-8.1 4.2 1.7-5.4-8.1 3.2.9-4.4-7.2 2.8 1.5-4.4-8.2 2.3 1.4L1 7.5l1.1.7Z"/>
-        <g id="grove">
-          <use href="#pine" transform="translate(0 15) scale(.65)"/>
-          <use href="#pine" transform="translate(9 6) scale(.88)"/>
-          <use href="#pine" transform="translate(17 20) scale(.55)"/>
-          <use href="#pine" transform="translate(24 12) scale(.74)"/>
-          <use href="#pine" transform="translate(35 0)"/>
-          <use href="#pine" transform="translate(45 13) scale(.7)"/>
-          <use href="#pine" transform="translate(52 21) scale(.55)"/>
-        </g>
-        <g id="forest">
-          <use href="#grove"/>
-          <use href="#grove" transform="translate(58 11) scale(.74)"/>
-          <use href="#grove" transform="translate(152 5) scale(-.89 .89)"/>
-          <use href="#grove" transform="translate(155 14) scale(.7)"/>
-        </g>
-      </defs>
-      <path fill="url(#sky)" d="M0 0h640v190H0z"/>
-      <ellipse cx="395" cy="78" rx="132" ry="96" fill="url(#glow)"/>
-      <g class="sun-disc">
-        <circle cx="395" cy="78" r="30" fill="var(--sun)"/>
-        <g class="stars" fill="var(--sun)">
-          <circle cx="212" cy="40" r="1.5"/><circle cx="366" cy="26" r="1.3"/><circle cx="488" cy="24" r="1.5"/>
-          <circle cx="173" cy="62" r="1"/><circle cx="442" cy="44" r="1"/><circle cx="526" cy="38" r="1.2"/>
-          <path d="M463 27l1.2 4.8L469 33l-4.8 1.2L463 39l-1.2-4.8L457 33l4.8-1.2ZM248 36l1 3 3 1-3 1-1 3-1-3-3-1 3-1Z"/>
-        </g>
-      </g>
-      <path opacity=".65" stroke="var(--sky)" stroke-width="1.4" d="M332 84h53m-9 4h21m9-19h69m-27-4h-26"/>
-      <path fill="url(#mist)" d="M0 124 70 111 118 96 151 101 187 85 209 89 241 66 254 70 284 49 296 60 307 63 328 81 340 84 374 105 396 101 422 88 431 90 463 65 474 70 495 53 543 81 572 77 620 96 640 100V148H0Z"/>
-      <path fill="var(--sky)" opacity=".72" d="m284 49-19 30 14-12 2 6 6-12 19 17-15-9 3 5 34 13-21-24-11-3Zm-43 17-27 24 23-13-7 11 24-18ZM495 53l-20 27 16-12 5 5 2-10 26 15Z"/>
-      <path fill="var(--ridge)" opacity=".76" d="M0 84 74 65 124 80 157 76 194 97 222 92 244 101 268 95 299 102 318 112 354 122 386 116 430 104 480 87 512 92 574 61 640 53V145H0Z"/>
-      <path fill="var(--shore)" d="M0 88 66 91 125 107 188 116 209 114 245 124 287 128 318 139 234 147H0Zm640-14-54 6-33 16-26-1-43 15-24 4-17 9-48 12 245 9Z"/>
-      <path fill="var(--water)" d="M0 135h640v55H0z"/>
-      <path fill="var(--shore)" opacity=".44" d="m0 138 322-2-37 7 13 2-69 4-20 7-116 10-93 20Zm640-2-247-1 39 5-8 3 54 4 23 11 139 25Z"/>
-      <g class="reflection" stroke="var(--sun)" opacity=".82" stroke-width="1.3">
-        <path d="M380 137h29m-37 4h44m-34 4h16m4 0h22m-56 5h26m-10 4h26m-22 6h12m-25 7h23"/>
-      </g>
-      <path stroke="var(--ridge)" opacity=".75" d="M168 143h98m15 6h82m-161 6h72m37 5h43m58 5h63m-34-15h54m-86 5h27m-207 19h105m26-33h46m9 17h16m-63 10h50"/>
-      <g fill="var(--shore)">
-        <use href="#forest" transform="translate(428 116) scale(.49)"/>
-        <use href="#forest" transform="translate(223 121) scale(-.6 .45)"/>
-        <use href="#forest" transform="translate(110 110) scale(.38)"/>
-        <path d="m640 115-60 6-53 15-27 2-25 10-24 4 39 4 150 22Z"/>
-        <use href="#forest" transform="translate(611 119) scale(-.74 .76)"/>
-        <use href="#grove" transform="translate(530 87) scale(1.16)"/>
-      </g>
-      <g fill="var(--near)">
-        <path d="M0 122 89 136 126 143 147 143 217 161 110 169 0 185Zm640 5-53 13-34 15-25 2-28 10-41 6 77 17h104Z"/>
-        <use href="#forest" transform="translate(42 104) scale(.78 1.06)"/>
-        <use href="#grove" transform="translate(550 82) scale(1.68)"/>
-        <use href="#pine" transform="translate(592 54) scale(2.4)"/>
-        <use href="#pine" transform="translate(627 25) scale(3.16)"/>
-        <use href="#grove" transform="translate(518 135) scale(.72)"/>
-      </g>
-      <path class="birds" stroke="var(--birds)" stroke-width="1.6" d="M311 33q6-1 10 4 2-6 8-7m-32 15q4 0 7 3 1-4 6-5m24-24q4 0 6 3 2-4 6-4"/>
-    </svg>
-    <h1 id="home-title">Home</h1>
+    <div class="notebook-name">
+      <svg class="horizon" viewBox="0 0 64 48" aria-hidden="true">
+        <circle cx="33" cy="21" r="13" fill="currentColor" stroke="none"/>
+        <path fill="var(--page)" stroke="none" d="M0 20Q17 16 41 30Q54 23 64 24V48H0Z"/>
+        <path d="M3 21Q15 17 35 28T60 32M5 28Q15 24 31 33T55 39M10 34Q20 33 30 41M36 28Q50 21 61 24M46 31Q54 28 60 29"/>
+      </svg>
+      <h1 id="home-title">Home</h1>
+    </div>
     <div class="home-actions">
-      <button id="home-new" class="primary" title="New note (Ctrl+N)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v14M3 10h14"/></svg>New note</button>
-      <button id="home-browse" aria-controls="sidebar" title="Show notes list (Ctrl+\)">Browse notes</button>
+      <button id="home-browse" aria-controls="sidebar" title="Show notes list (Ctrl+&#92;)">Browse notes</button>
       <button id="home-folder" hidden>Open notebook</button>
+      <button id="home-new" class="primary" title="New note (Ctrl+N)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v14M3 10h14"/></svg>New note</button>
     </div>
   </div>
   <form id="capture" autocomplete="off">
-    <input id="capture-input" aria-label="Quick note" placeholder="Quick note…" spellcheck="true">
+    <svg class="capture-pen" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 12-12a2.83 2.83 0 0 1 4 4L8 20l-5 1zM14 6l4 4M4 16l4 4M13 20h8"/></svg>
+    <input id="capture-input" aria-label="Quick note" placeholder="Quick note…" spellcheck="true" aria-keyshortcuts="Control+J" title="Quick note (Ctrl+J)">
     <label class="capture-target">To <select id="capture-target" aria-label="Add to note"></select><span data-icon="down"></span></label>
     <button id="capture-add" type="submit" disabled>Add<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 4v8H4m5-5-5 5 5 5"/></svg></button>
   </form>
   <p id="capture-status" role="status"></p>
   <section id="first-note" hidden>
-    <p>Your notes will appear here.</p>
+    <h2>Start with a line</h2>
+    <p>Type a thought above and press Enter to save it in Inbox.<br>Include a date, like “Call Sam on May 12”, to see it here.</p>
     <p id="notes-location"></p>
   </section>
   <div class="home-grid" hidden>
-    <section aria-labelledby="recent-title">
-      <h2 id="recent-title">Recent</h2>
-      <ol id="home-recent" class="home-list"></ol>
-    </section>
     <div class="home-aside">
+      <section aria-labelledby="upcoming-title" hidden>
+        <h2 id="upcoming-title">Coming up</h2>
+        <ol id="home-upcoming" class="home-list dates"></ol>
+        <button class="home-more" aria-controls="home-upcoming" aria-expanded="false" hidden>Show more</button>
+      </section>
+      <details id="past-week" hidden>
+        <summary>Past week</summary>
+        <ol id="home-past" class="home-list dates"></ol>
+      </details>
       <section aria-labelledby="pinned-title" hidden>
         <h2 id="pinned-title">Pinned</h2>
         <ol id="home-pinned" class="home-list"></ol>
         <button class="home-more" aria-controls="home-pinned" aria-expanded="false" hidden>Show more</button>
       </section>
-      <section aria-labelledby="upcoming-title" hidden>
-        <h2 id="upcoming-title">Coming up</h2>
-        <ol id="home-upcoming" class="home-list"></ol>
-        <button class="home-more" aria-controls="home-upcoming" aria-expanded="false" hidden>Show more</button>
-      </section>
     </div>
+    <section aria-labelledby="recent-title">
+      <h2 id="recent-title">Recent</h2>
+      <ol id="home-recent" class="home-list"></ol>
+    </section>
   </div>
  </div>
 </section>
@@ -126,9 +68,15 @@
  </div>
 </header>
 <div id="welcome"><img class="welcome-mark" src="icon.svg" alt=""><h1>Still Notes</h1><p>Choose a folder for your notebook.</p><button id="welcome-new" class="primary">New note</button><button id="welcome-open" class="welcome-secondary">Open notebook</button></div>
-<section id="document" hidden><div id="note-body"><div id="writing-area" tabindex="-1"><div class="page"><input id="note-title" aria-label="Note title" spellcheck="false" placeholder="Untitled"><div id="format-bar" role="toolbar" aria-label="Markdown formatting"><button data-format="heading" title="Heading" data-icon="heading"></button><span class="separator" aria-hidden="true"></span><button data-format="bold" title="Bold (Ctrl+B)" data-icon="bold"></button><button data-format="italic" title="Italic (Ctrl+I)" data-icon="italic"></button><span class="separator" aria-hidden="true"></span><button data-format="list" title="Bullet list" data-icon="list"></button><button data-format="task" title="Task list" data-icon="check"></button><span class="separator" aria-hidden="true"></span><button data-format="link" title="Link" data-icon="link"></button><button data-format="code" title="Code" data-icon="code"></button></div><textarea id="editor" aria-label="Markdown content" placeholder="Start writing…" spellcheck="true"></textarea><article id="preview" hidden></article></div></div><nav id="outline" aria-label="Headings" hidden></nav></div>
+<section id="document" hidden>
+<!-- Tab indents inside the editor. Keep the toolbar reachable before it. -->
+<div class="document-tools">
+ <div id="format-bar" role="toolbar" aria-label="Markdown formatting"><button data-format="heading" title="Heading" data-icon="heading"></button><span class="separator" aria-hidden="true"></span><button data-format="bold" title="Bold (Ctrl+B)" data-icon="bold"></button><button data-format="italic" title="Italic (Ctrl+I)" data-icon="italic"></button><span class="separator" aria-hidden="true"></span><button data-format="list" title="Bullet list" data-icon="list"></button><button data-format="task" title="Task list" data-icon="check"></button><span class="separator" aria-hidden="true"></span><button data-format="link" title="Link" data-icon="link"></button><button data-format="code" title="Code" data-icon="code"></button></div>
+ <footer><span id="save-state" role="status">Saved</span><span id="word-count">0 words</span></footer>
+</div>
+<div id="note-body"><div id="writing-area" tabindex="-1"><div class="page"><input id="note-title" aria-label="Note title" spellcheck="false" placeholder="Untitled"><textarea id="editor" aria-label="Markdown content" placeholder="Start writing…" spellcheck="true"></textarea><article id="preview" hidden></article></div></div><nav id="outline" aria-label="Headings" hidden></nav></div>
 <div id="conflict" hidden><p role="alert"></p><div><button type="button" id="conflict-compare">Compare</button><button type="button" id="conflict-theirs">Reload from disk</button><button type="button" id="conflict-copy">Save a copy</button></div></div>
-<footer><span id="word-count">0 words</span><span id="save-state" role="status">Saved</span></footer></section>
+</section>
 </main></div><dialog id="compare-dialog" aria-labelledby="compare-title"><div class="icon-heading"><h2 id="compare-title">Compare versions</h2><button type="button" id="compare-close" class="icon" aria-label="Close comparison" data-icon="x"></button></div><p id="compare-summary"></p><div id="compare-lines" tabindex="0" role="group" aria-label="Differences"></div><div class="modal-buttons"><button type="button" id="compare-theirs">Reload from disk</button><button type="button" id="compare-copy" class="primary">Save a copy</button></div></dialog><dialog id="repositories-dialog" aria-labelledby="repositories-title"><div class="icon-heading"><h2 id="repositories-title">Notebooks</h2><button id="repositories-close" class="icon" aria-label="Close notebooks" data-icon="x"></button></div><div id="repositories-list"></div><p id="repositories-error" role="alert" hidden></p><div id="remove-notebook" hidden>
  <p id="remove-question"></p>
  <button id="remove-cancel" type="button" aria-describedby="remove-question">Cancel</button>
@@ -157,6 +105,7 @@
    <dt>Close tab</dt><dd><kbd>Ctrl</kbd><kbd>W</kbd></dd>
   </dl></section>
   <section><h3>General</h3><dl>
+   <dt>Quick note</dt><dd><kbd>Ctrl</kbd><kbd>J</kbd></dd>
    <dt>New note</dt><dd><kbd>Ctrl</kbd><kbd>N</kbd></dd>
    <dt>New folder</dt><dd><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>N</kbd></dd>
    <dt>List item options</dt><dd><kbd>Shift</kbd><kbd>F10</kbd></dd>

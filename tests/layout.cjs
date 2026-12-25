@@ -36,6 +36,11 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
   assert(await $('.tree-row.active .label').evaluate(el=>el.clientWidth>=40),'The deepest note still has a legible label');
   await $('#sidebar-resize').press('End');
   await checkFit(['#titlebar','#note-header','#note-controls','#format-bar','#writing-area','footer']);
+  assert(await $('#format-bar').evaluate(bar=>bar.getBoundingClientRect().top>=document.querySelector('#writing-area').getBoundingClientRect().bottom && bar.getBoundingClientRect().bottom<=innerHeight),
+   'Formatting stays in reach below the document at the minimum size');
+  await $('#note-menu').press('Tab');await focus('#format-bar button');
+  await key('ArrowRight');await focus('[data-format=bold]');
+  await key('Tab');await focus('#note-title');
   const folder=$('#breadcrumb span:last-child');
   assert.equal(await folder.textContent(),'Trains');
   assert(await folder.evaluate(el=>el.clientWidth>=el.scrollWidth),'The containing folder stays visible ahead of long ancestors');
@@ -62,6 +67,13 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
   await key('Escape');await focus('#note-menu');
   assert.equal(await $('#note-menu').getAttribute('aria-expanded'),'false');
   await key('F1');await $('#shortcuts').waitFor();
+  await focus('#shortcuts-close:focus-visible');
+  assert(await $('#shortcuts-close').evaluate(button=>{
+   const style=getComputedStyle(button),box=button.getBoundingClientRect();
+   const panel=button.closest('#shortcuts').getBoundingClientRect();
+   const ring=parseFloat(style.outlineWidth)+parseFloat(style.outlineOffset);
+   return parseFloat(style.outlineWidth)>0 && box.top-ring>=panel.top && box.right+ring<=panel.right;
+  }),'The shortcuts panel must show the entire close button focus ring');
   assert(await $('#shortcuts').evaluate(el=>el.scrollHeight<=el.clientHeight+1),'Keyboard commands fit at minimum height');
   await key('Escape');
   await $('#note-menu').click();await page.getByRole('menuitem',{name:'Change icon…'}).click();

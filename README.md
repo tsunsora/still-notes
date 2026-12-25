@@ -24,7 +24,7 @@
 
 - **Plain Markdown.** Write and preview headings, lists, tasks, links, quotes, code blocks, and tables.
 - **Saves on its own.** After a short pause, before you switch notes, and before closing.
-- **A home page.** Dates written in your notes ("Netflix renews Dec 12th"), pinned notes, recent changes, and a box for jotting a line into Inbox.
+- **Home.** Jot a line into Inbox with `Ctrl+J`, see what’s coming up, and return to pinned or recent notes.
 - **Tabs.** Open notes sit beside Home in the title bar, each keeping its own place.
 - **A notes list when you want it.** Folders, drag-and-drop, and note icons, one click or `Ctrl+\` away.
 - **Search everything.** `Ctrl+K` finds notes by title, folder, text, or link address across all your notebooks.
@@ -53,12 +53,13 @@ Prefer a portable copy? Follow the [development steps](#development), run `npm r
 
 Choose **New note** to create a Markdown file. **Browse notes** opens the folder list. In an empty notebook, **Open notebook** lets you switch to an existing collection.
 
-- **Quick capture** adds one line to **Inbox** or a pinned note. The destination picker appears when you pin another note. Type your thought, then press `Enter`. Click the note name in the confirmation to open it. Still Notes keeps unsubmitted drafts separate for each notebook while the app is open.
+- **Quick capture** adds one line to **Inbox** or a pinned note. Press `Ctrl+J` while writing to save the current note and jump to the capture box. Type your thought, then press `Enter`. The destination picker appears when you pin another note. Click the note name in the confirmation to open it. Still Notes keeps unsubmitted drafts separate for each notebook while the app is open.
+- **Coming up** puts today first, followed by future dates written in your notes. Try “Call Sam on May 12” or “Renew pass 2027-01-03”. Select an entry to jump to that line. Completed tasks (`- [x]`) are left out.
+- **Past week** keeps up to eight dated lines from the previous seven days, newest first. Expand it to look back.
 - **Recent** shows up to six recently changed notes that aren’t pinned, with a short preview. Hover over a note to see its path and last edit time.
 - **Pinned** keeps frequently used notes close at hand. Hover over a recent note or focus it with the keyboard to reveal the pin. You can also pin or unpin an open note from its toolbar. The same action is available in the note and tab menus.
-- **Coming up** lists dated lines from a week ago onward, soonest first. Try `Dec 5th`, `October 17th 2027`, `Aug 23, 2031`, `5 March`, `2027-01-03`, or `1/3/2027`. A date without a year means its next occurrence unless it just passed. Finished tasks (`- [x]`) are left out. Click an entry to jump to that line in its note.
 
-Pinned and Coming up each show four entries at first. Choose **Show more** to see the rest of your pins or up to eight dated lines.
+Pinned and Coming up each show four entries at first. Choose **Show more** to see the rest of your pins or up to eight upcoming lines. Dates can also look like `Dec 5th`, `October 17th 2027`, `Aug 23, 2031`, `5 March`, or `1/3/2027`. A date without a year means its next occurrence unless it just passed.
 
 ### Write and organize
 
@@ -68,7 +69,7 @@ Pinned and Coming up each show four entries at first. Choose **Show more** to se
 | **Create** | Choose **New note** on Home or **+** beside your open tabs. The notes list also has buttons to create a note or folder. `Ctrl+N` and `Ctrl+Shift+N` use the selected folder; click **Notes** above the tree to return to the top level. Names starting with a dot are rejected, since those would be hidden. |
 | **Rename or move** | Edit a note's title, or use its three-dot menu. Deleting sends a note or folder to the Recycle Bin. |
 | **Search** | Press `Ctrl+K` (or `Ctrl+P`, `Ctrl+Shift+F`), or click **Search** in the title bar. Type any words, in any order: notes match by title, folder, notebook, text, and link addresses, across every saved notebook. Matching lines are listed under each note; `Enter` opens the note at that line, and `Shift+Enter` or the arrow button opens the line's link in your browser. With nothing typed, it lists recently changed notes. |
-| **Write** | Select text and click a formatting button. Lists apply to every selected line. `Enter` continues a list or quote, and pressing it on an empty item ends the list. `Tab` and `Shift+Tab` nest items and bring them back. Use `Ctrl+Z` to undo. The footer shows the word count. The saved confirmation fades after a moment. Save errors stay visible. |
+| **Write** | Select text and click a formatting button at the bottom of the window. Lists apply to every selected line. `Enter` continues a list or quote, and pressing it on an empty item ends the list. `Tab` and `Shift+Tab` nest items and bring them back. Use `Ctrl+Z` to undo. The footer shows the word count. In narrow windows save messages briefly take its place. Save errors stay visible. |
 | **Read** | Switch from **Write** to **Read** to preview. External links open in your browser; relative links such as `./Note.md` and `../Note.md` open notes in the notebook. Click a checkbox to tick the task in the file. Images stored in the notebook appear, such as `![Plan](images/plan.png)`, and HTTPS images load when you're online. In a wide window, headings are listed beside the page in both views. Use the outline button next to Write and Read to hide or show them. A first heading that repeats the note's title is hidden here. |
 | **Reorganize** | Drag onto the middle of a folder to move inside it, between rows to reorder, or onto **Notes** to move to the top level. |
 | **Import** | Drag Markdown files from Explorer onto a folder to import copies. The originals stay where they are. |
@@ -80,6 +81,7 @@ Pinned and Coming up each show four entries at first. Choose **Show more** to se
 | Shortcut | Action |
 | --- | --- |
 | `F1` | Show keyboard shortcuts, also available in Settings |
+| `Ctrl+J` | Jump to quick capture on Home |
 | `F6` | Move between the notes list and the document or Home |
 | Arrow keys | Navigate notes and expand or collapse folders in the list |
 | `Shift+F10` | Open options for the focused note or folder |

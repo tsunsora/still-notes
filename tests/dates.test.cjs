@@ -61,6 +61,14 @@ test('a date without a year that just passed stays in this year',async()=>{
  assert.equal(ymd(dateIn('Nov 1 - old',today).date),'2027-11-1');
 });
 
+test('the past week cannot crowd today out of the Home timeline',async()=>{
+ const {upcoming}=await load;
+ const text=['Dec 1 - Old','Dec 6 - Older','Dec 7 - Yesterday','Dec 8 - Today','Dec 9 - Tomorrow','- [x] Dec 7 - Done'].join('\n');
+ const {items,earlier}=upcoming([{path:'A.md',name:'A',text}],{today,limit:2,separatePast:true});
+ assert.deepEqual(items.map(i=>i.title),['Today','Tomorrow']);
+ assert.deepEqual(earlier.map(i=>i.title),['Yesterday','Older']);
+});
+
 test('lists dated lines soonest first and labels them',async()=>{
  const {upcoming,relativeDay}=await load;
  const notes=[

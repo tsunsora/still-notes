@@ -72,8 +72,8 @@ export function withoutDate(text,found){
 
 // Dated lines across notes, soonest first: up to `past` days back, any distance ahead.
 // Finished tasks ("- [x]") are skipped.
-export function upcoming(notes,{today=new Date(),past=7,limit=8}={}){
- const now=startOfDay(today),items=[];
+export function upcoming(notes,{today=new Date(),past=7,limit=8,separatePast=false}={}){
+ const now=startOfDay(today),items=[],earlier=[];
  for(const note of notes){
   if(typeof note.text!=='string')continue;
   note.text.split(/\r?\n/).forEach((raw,line)=>{
@@ -81,12 +81,18 @@ export function upcoming(notes,{today=new Date(),past=7,limit=8}={}){
    const text=plainLine(raw)||raw.trim(),found=dateIn(text,today);if(!found)return;
    const days=Math.round((found.date-now)/DAY_MS);
    if(days<-past)return;
-   items.push({path:note.path,name:note.name,line,text,found,date:found.date,days});
+   const list=separatePast&&days<0?earlier:items;
+   list.push({path:note.path,name:note.name,line,text,found,date:found.date,days});
   });
  }
- items.sort((a,b)=>a.date-b.date||a.name.localeCompare(b.name)||a.line-b.line);
- const visible=items.slice(0,limit).map(({found,...item})=>({
+ const visible=(list,order)=>list.sort(order).slice(0,limit).map(({found,...item})=>({
   ...item,title:withoutDate(item.text,found),label:relativeDay(item.date,today)
  }));
- return {items:visible,total:items.length};
+ return {items:visible(items,dateOrder),earlier:visible(earlier,pastOrder),total:items.length+earlier.length};
 }
+
+// Show the nearest dates first on each side of today. Use the same order
+// when merging cached summaries from different notes.
+const byNote=(a,b)=>a.name.localeCompare(b.name)||a.line-b.line;
+export const dateOrder=(a,b)=>a.date-b.date||byNote(a,b);
+export const pastOrder=(a,b)=>b.date-a.date||byNote(a,b);

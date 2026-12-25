@@ -4,7 +4,7 @@ import {icons,iconCatalog} from './icons.js';
 import {resolveNoteLink,resolveNotePath} from './note-links.mjs';
 import {countTasks,taskEdit,headings,continueList,indentLines,diffLines} from './markdown.mjs';
 import {search as searchNotes,tokenize,highlight,normalize,plainLine} from './search.mjs';
-import {upcoming} from './dates.mjs';
+import {upcoming,dateOrder,pastOrder} from './dates.mjs';
 import {applyTheme,applyCachedTheme,currentAppearance,currentAccent,presets,paletteStyles,scheme,seedColor,isDark} from './theme.js';
 applyCachedTheme();
 function icon(name){return icons[name]||icons.note;}
@@ -538,6 +538,8 @@ async function showHome(){
  if(busy)return;
  busy=true;
  try{
+  // Keyboard navigation can hide the title without firing blur first.
+  if(document.activeElement===$('#note-title'))await commitTitle();
   await flush();
   if(active)tabViews.set(active,captureNoteView());
   resetNote();
@@ -596,8 +598,8 @@ function fillList(selector,rows){
   const item=document.createElement('li'),button=document.createElement('button');
   button.type='button';button.className='home-row';
   const custom=state.icons?.[row.path];
-  if(custom&&!row.date){
-   const glyph=document.createElement('span');glyph.className='home-icon';glyph.innerHTML=icon(custom);button.append(glyph);
+  if(!row.date&&(custom||list.id==='home-recent')){
+   const glyph=document.createElement('span');glyph.className='home-icon';glyph.innerHTML=icon(custom||'note');button.append(glyph);
   }
   const text=document.createElement('span');text.className='home-row-text';
   const primary=document.createElement('span');primary.className='home-primary';primary.textContent=row.primary;text.append(primary);
@@ -610,7 +612,7 @@ function fillList(selector,rows){
    time.className='home-day'+(row.days===0?' today':'');
    time.textContent=row.label;
    time.dateTime=row.date.toLocaleDateString('sv-SE');
-   button.append(time);
+   button.prepend(time);
   }
   button.title=row.title||row.path;button.onclick=attempt(row.open);
   button.oncontextmenu=e=>showMenu(e,{path:row.path,name:displayName(row.path),type:'note'});
@@ -660,6 +662,9 @@ function listLoader(list){
  };
 }
 const homeLoading=listLoader($('#home-recent'));
+window.addEventListener('focus',()=>{
+ if(!$('#home').hidden&&!homeLoad&&homeDay!==new Date().toDateString())attempt(renderHome)();
+});
 async function renderHome(){
  $('#home-title').textContent=state.name||'Home';$('#home-title').title=state.name||'Home';
  const paths=notePaths(),empty=!paths.size;
@@ -671,7 +676,9 @@ async function renderHome(){
  const previous=homeDay===day?homeCache:new Map();
  const versions=Object.create(null);
  for(const [path,summary] of previous)if(summary.version)versions[path]=summary.version;
- homeLoading(!empty&&!homeCache.size);
+ const cold=!empty&&!homeCache.size;
+ if(cold)$('#home-recent').parentElement.hidden=false;
+ homeLoading(cold);
  const request=homeLoad=api('home-notes',versions);
  let notes;
  try{
@@ -680,25 +687,26 @@ async function renderHome(){
  }finally{
   if(homeLoad===request){homeLoad=null;homeLoading(false);}
  }
- // Eight entries per note suffice since only the eight earliest entries
- // across all notes appear. Retain derived summaries, not full note bodies.
- const next=new Map(),dates=[];
+ // Limit each list separately so a busy past week never hides today's lines.
+ const next=new Map(),dates=[],earlier=[];
  for(const note of notes){
   const summary=note.unchanged?previous.get(note.path):{
    version:note.version,preview:firstLine(note),empty:note.text?.trim()==='',
-   dates:upcoming([note],{today,limit:8}).items
+   dates:upcoming([note],{today,limit:8,separatePast:true})
   };
   next.set(note.path,summary);
-  dates.push(...summary.dates);
+  dates.push(...summary.dates.items);
+  earlier.push(...summary.dates.earlier);
  }
  homeCache=next;homeDay=day;
  // Keep metadata for six rows plus up to 24 excluded pins, never the bodies.
  recentNotes=notes.sort((a,b)=>b.modified-a.modified).slice(0,30).map(({name,path,modified})=>({name,path,modified}));
- dates.sort((a,b)=>a.date-b.date||a.name.localeCompare(b.name)||a.line-b.line);
- fillList('#home-upcoming',dates.slice(0,8).map(item=>({
+ const dateRows=(items,order)=>items.sort(order).slice(0,8).map(item=>({
   date:item.date,days:item.days,label:item.label,primary:item.title,title:item.text,secondary:item.name,path:item.path,
   open:async()=>{await openNote(item.path);revealSearchLine({line:item.line,text:item.text},[]);}
- })));
+ }));
+ fillList('#home-upcoming',dateRows(dates,dateOrder));
+ fillList('#home-past',dateRows(earlier,pastOrder));
  renderPins(paths);
 }
 function renderPins(paths){
@@ -1045,8 +1053,8 @@ function switchMode(next){
  entrances.get(outgoing)?.cancel();entrances.get(incoming)?.cancel();
  showMode(next);
  area.scrollTop=fraction*Math.max(0,area.scrollHeight-area.clientHeight);
- // Follow the actual text origin when the toolbar enters or leaves. Deep
- // in a document the origin is offscreen, so don't drag the entire note.
+ // Preserve the text origin near the top. Deep in a document the origin
+ // is offscreen, so don't drag the entire note.
  if(top>=area.getBoundingClientRect().top-1){
   const offset=top-incoming.getBoundingClientRect().top;
   enter(incoming,0,offset,190,.85);
@@ -1054,7 +1062,14 @@ function switchMode(next){
  focusDocument();
 }
 $('#note-title').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#note-title').blur();editor.focus();}if(e.key==='Escape'){$('#note-title').value=displayName(active);editor.focus();}});
-$('#note-title').addEventListener('blur',attempt(async()=>{if(active&&$('#note-title').value!==displayName(active)){try{await rename({path:active,name:displayName(active),type:'note'},$('#note-title').value);}finally{$('#note-title').value=displayName(active);}}}));
+async function commitTitle(){
+ const title=$('#note-title');
+ if(!active||title.readOnly||title.value===displayName(active))return;
+ title.readOnly=true;
+ try{await rename({path:active,name:displayName(active),type:'note'},title.value);}
+ finally{title.value=displayName(active);title.readOnly=false;}
+}
+$('#note-title').addEventListener('blur',attempt(commitTitle));
 const followLink=attempt(async e=>{
  const link=e.target.closest('a');
  if(!link||e.button>1)return;
@@ -1158,6 +1173,12 @@ document.addEventListener('keydown',attempt(async e=>{
  if(e.key==='F1'){e.preventDefault();showShortcuts();return;}
  if(e.ctrlKey&&!e.altKey){
   const key=e.key.toLowerCase();
+  if(key==='j'&&!e.shiftKey&&state.root){
+   e.preventDefault();hideMenu();
+   if(active)await showHome();
+   if(!active)$('#capture-input').focus();
+   return;
+  }
   if(key==='k'||key==='p'||(key==='f'&&e.shiftKey)){e.preventDefault();await openSearch();return;}
   if((key==='b'||key==='i')&&e.target===editor&&mode==='edit'&&!e.shiftKey&&!e.metaKey){
    e.preventDefault();format(key==='b'?'bold':'italic');return;
@@ -1239,6 +1260,8 @@ async function restoreWorkspace(next){
   $('#capture-input').value=draft?.text||'';captureTarget=draft?.target||'';
   clearTimeout(captureTimer);$('#capture-status').replaceChildren();captureReady();
   homeLoading(false);
+  $('#past-week').open=false;
+  $('#past-week').hidden=true;
   for(const more of document.querySelectorAll('.home-more')){
    more.setAttribute('aria-expanded','false');
    more.parentElement.hidden=true;
