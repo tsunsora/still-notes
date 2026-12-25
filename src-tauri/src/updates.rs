@@ -772,6 +772,16 @@ mod tests {
     }
 
     #[test]
+    fn calendar_releases_upgrade_legacy_versions_and_sort_numerically() {
+        let versions = ["2.10.0", "26.12.1", "26.12.2", "26.12.10", "27.1.1", "27.2.1", "27.10.1"];
+        for pair in versions.windows(2) {
+            assert!(is_version(pair[1]));
+            assert!(newer(pair[1], pair[0]));
+            assert!(!newer(pair[0], pair[1]));
+        }
+    }
+
+    #[test]
     fn only_newer_stable_versions_update() {
         assert!(newer("2.0.0", "1.9.0"));
         assert!(!newer("1.9.0", "1.9.0"));

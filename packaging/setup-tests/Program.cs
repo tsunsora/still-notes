@@ -22,6 +22,8 @@ var fresh = SetupPlan.Create(target, null);
 var upgrade = SetupPlan.Create(target, installed);
 Check(fresh.Action == Operation.Install && fresh.Folder == SetupPlan.DefaultFolder, "Fresh install");
 Check(upgrade.Action == Operation.Update && upgrade.Folder == folder, "Keep folder on update");
+Check(SetupPlan.Create(new Version(26, 12, 1), installed with { Version = "2.10.0" }).Action == Operation.Update, "Upgrade to calendar versions");
+Check(SetupPlan.Create(new Version(27, 1, 1), installed with { Version = "26.12.10" }).Action == Operation.Update, "Upgrade across years");
 Check(SetupPlan.Create(target, installed with { Version = "2.4.0" }).Action == Operation.Repair, "Repair");
 Reject<InvalidOperationException>(() => SetupPlan.Create(target, installed with { Version = "2.5.0" }));
 Reject<InvalidOperationException>(() => SetupPlan.Create(target, installed with { Version = "broken" }));

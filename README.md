@@ -204,6 +204,8 @@ Each test opens a real window that takes focus, so don't type while the suite ru
 <summary><b>Publishing a release</b></summary>
 <br>
 
+After `2.10.0`, use `YY.M.N` with a two-digit year, an unpadded month and a release count starting at 1 each month. The first version is `26.12.1`. Another December release would be `26.12.2`, and the first release in January 2027 would be `27.1.1`.
+
 1. Update the version in `package.json`, `package-lock.json`, `src-tauri/Cargo.toml` and `src-tauri/Cargo.lock`, and edit [RELEASE-NOTES.md](RELEASE-NOTES.md).
 2. Keep `STILL_UPDATE_SIGNING_KEY` set as a repository secret holding the Ed25519 private key that matches [src/update-public-key.pem](src/update-public-key.pem). The private key must stay out of the repository, with a protected backup. For local signing, point `STILL_UPDATE_SIGNING_KEY_FILE` at the private PEM file.
 3. Push a matching `vVERSION` tag. The [release workflow](.github/workflows/release.yml) checks the version, runs unit and integration tests, builds the installer, signs and verifies its update metadata and checksum, and publishes a complete release through a draft. A missing key, an invalid signature, or a checksum mismatch stops publication.
