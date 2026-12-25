@@ -1,6 +1,6 @@
 [package]
 name = "still-notes"
-version = "26.12.1"
+version = "26.12.2"
 description = "A quiet space for Markdown notes"
 edition = "2021"
 license = "MIT"

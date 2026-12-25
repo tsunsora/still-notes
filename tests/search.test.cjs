@@ -23,6 +23,21 @@ const books=[
  ]},
 ];
 
+test('worker filters preserve source lines, Markdown matches and ranking across queries',async()=>{
+ const {createSearch,search}=await load();
+ const text='common\r\n'.repeat(4)+'\n'+'- [ ] common task\r\n'.repeat(1200)+
+  'North\nSouth\npre**fix**\nCafé\n|Column|\nmid[way](https://rare.example)\n'+
+  'x'.repeat(9000)+' lantern\n\nlast line';
+ const index=[...books,{name:'Work',notes:[{name:'Tasks',path:'Tasks.md',text}]}];
+ const find=createSearch(index);
+ for(const term of ['common','absent','last','prefix','Café','midway','rare.example','·','lantern','north south','tasks last','common','']){
+  assert.deepEqual(find(term),search(index,term),term);
+ }
+ assert.equal(find('last line')[0].lines[0].line,text.split('\n').length-1);
+ assert.deepEqual(find('north south'),[]);
+ assert.deepEqual(find('common',{linesPerNote:0}),search(index,'common',{linesPerNote:0}));
+});
+
 test('an empty query lists recently changed notes across notebooks',async()=>{
  const {search}=await load();
  const results=search(books,'  ',{recent:3});

@@ -2,7 +2,7 @@ import {marked} from '../node_modules/marked/lib/marked.esm.js';
 const $=s=>document.querySelector(s);
 import {icons,iconCatalog} from './icons.js';
 import {resolveNoteLink,resolveNotePath} from './note-links.mjs';
-import {countTasks,taskEdit,headings,continueList,indentLines,diffLines} from './markdown.mjs';
+import {wordCount,countTasks,taskEdit,headings,continueList,indentLines,diffLines} from './markdown.mjs';
 import {search as searchNotes,tokenize,highlight,normalize,plainLine} from './search.mjs';
 import {upcoming,dateOrder,pastOrder} from './dates.mjs';
 import {applyTheme,applyCachedTheme,currentAppearance,currentAccent,presets,paletteStyles,scheme,seedColor,isDark} from './theme.js';
@@ -86,10 +86,10 @@ function resize(){
  if(nativeSizing||editor.hidden)return;
  editor.style.height='auto';editor.style.height=Math.max(350,editor.scrollHeight)+'px';
 }
-function count(){
- const words=/\S+/g,text=editor.value;
- let n=0;
- while(words.test(text))n++;
+let counted=null;
+function count(text,caret){
+ counted=wordCount(text,counted,caret);
+ const n=counted.count;
  $('#word-count').textContent=`${n.toLocaleString()} ${n===1?'word':'words'}`;
 }
 const sameText=(a,b)=>normalize(a).trim()===normalize(b).trim();
@@ -428,7 +428,7 @@ async function openNote(rel,{reveal=true,preserveView=false,discard=false}={}){
   }
   $('#welcome').hidden=true;$('#home').hidden=true;$('#note-header').hidden=false;
   $('#document').hidden=false;$('#note-controls').hidden=false;showLocation();
-  status(unreadable?'Read only':'Saved');count();showMode(mode);renderTree();renderTabs();
+  status(unreadable?'Read only':'Saved');count(editor.value);showMode(mode);renderTree();renderTabs();
   if(saved)restoreNoteView(saved);
   else{editor.setSelectionRange(0,0);$('#writing-area').scrollTop=0;}
   if(direction&&!preserveView)enter($('.page'),direction*9);
@@ -438,7 +438,7 @@ async function openNote(rel,{reveal=true,preserveView=false,discard=false}={}){
   busy=false;editor.readOnly=unreadable;$('#note-title').readOnly=false;
  }
 }
-function resetNote(){hideConflict();active='';unreadable=false;current='';dirty=false;editor.value='';$('#document').hidden=true;$('#note-header').hidden=true;$('#note-controls').hidden=true;$('#breadcrumb').textContent='';}
+function resetNote(){counted=null;hideConflict();active='';unreadable=false;current='';dirty=false;editor.value='';$('#document').hidden=true;$('#note-header').hidden=true;$('#note-controls').hidden=true;$('#breadcrumb').textContent='';}
 // New tabs open beside the current one; past the limit the oldest other tab closes.
 function addTab(rel){if(tabs.includes(rel))return;const at=active?tabs.indexOf(active)+1:tabs.length;tabs.splice(at||tabs.length,0,rel);while(tabs.length>MAX_TABS){const drop=tabs.find(p=>p!==rel&&p!==active);tabs.splice(tabs.indexOf(drop),1);tabViews.delete(drop);}}
 function makeTab(path){
@@ -980,7 +980,7 @@ $('#context').addEventListener('keydown',e=>{
 });
 document.addEventListener('click',e=>{if(!$('#context').contains(e.target))hideMenu();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')hideMenu(true);});
-editor.addEventListener('input',()=>{dirty=editor.value!==current;if(!dirty)hideConflict();status(dirty?'Unsaved':'Saved');count();resize();clearTimeout(timer);timer=setTimeout(()=>flush().catch(e=>{if(!e.shown)toast(e.message);}),450);
+editor.addEventListener('input',()=>{const text=editor.value;dirty=text!==current;if(!dirty)hideConflict();status(dirty?'Unsaved':'Saved');count(text,editor.selectionStart);resize();clearTimeout(timer);timer=setTimeout(()=>flush().catch(e=>{if(!e.shown)toast(e.message);}),450);
  if(mode==='edit'){clearTimeout(outlineTimer);outlineTimer=setTimeout(renderOutline,400);}});
 // Use the native editing transaction so toolbar and indent edits can be undone.
 function replaceSelection(text){

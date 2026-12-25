@@ -47,21 +47,87 @@ export function highlight(text,tokens){
 
 function folderOf(path){const i=path.lastIndexOf('\\');return i<0?'':path.slice(0,i);}
 
-// notebooks: [{root,name,current,icons,notes:[{path,name,text,modified}]}]
-// Returns [{root,notebook,path,name,folder,icon,current,modified,lines:[{line,text,links}]}].
-export function search(notebooks,query,{limit=40,linesPerNote=3,recent=8,lineCache}={}){
- const tokens=tokenize(query),phrase=tokens.join(' ');
+// The worker searches an immutable snapshot. Remember complete runs of lines
+// as one normalized string each, so later keystrokes can skip thousands of
+// misses with native substring searches. A hit still needs an exact line check.
+function* matchingLines(text,needed,lineCache,blocks){
+ let start=0,line=0;
+ for(let i=0;start<text.length;i++){
+  const block=blocks?.[i];
+  if(block&&!all(block.match,needed)){
+   start=block.end;line=block.nextLine;
+   continue;
+  }
+  let until=block?.end??text.length,matches=null;
+  if(blocks&&!block){
+   const cut=text.indexOf('\n',start+8192);
+   if(cut>=0)until=cut+1;
+   const chunk=text.slice(start,until);
+   // Plain ASCII can only lose prefixes or change whitespace. Tokens never
+   // contain whitespace. Links, emphasis, tables or Unicode need full parsing.
+   // For common prefixes we often reach the snippet limit almost immediately.
+   const likelyHit=needed[0].length===1||chunk.slice(0,128).toLowerCase().includes(needed[0]);
+   if(!likelyHit&&!/[^\x00-\x7f]|\]\(|[<|]|\*\*|__/.test(chunk)){
+    const match=chunk.toLowerCase();
+    if(!all(match,needed)){
+     for(let j=chunk.indexOf('\n');j>=0;j=chunk.indexOf('\n',j+1))line++;
+     start=until;
+     blocks.push({end:start,nextLine:line,match});
+     continue;
+    }
+   }
+   matches=[];
+  }
+  while(start<until){
+   const end=text.indexOf('\n',start);
+   const raw=text.slice(start,end<0?text.length:end).trimEnd();
+   start=end<0?text.length:end+1;
+   const number=line++;
+   if(!raw)continue;
+   let parsed=lineCache?.get(raw);
+   if(!parsed){
+    const plain=plainLine(raw)||raw.trim(),links=raw.includes('://')?linksIn(raw):[];
+    parsed={plain,links,match:normalize(links.length?plain+' '+links.join(' '):plain)};
+    if(lineCache&&lineCache.size<50000&&raw.length<=512)lineCache.set(raw,parsed);
+   }
+   matches?.push(parsed.match);
+   if(all(parsed.match,needed))yield {line:number,plain:parsed.plain,links:parsed.links};
+  }
+  // Returning early at the snippet limit must never cache a partial block.
+  if(matches)blocks.push({end:start,nextLine:line,match:matches.join('\n')});
+ }
+}
+
+function prepare(notebooks,cache=false){
  const items=[];
  for(const book of notebooks||[])for(const note of book.notes||[]){
-  items.push({root:book.root,notebook:book.name,current:!!book.current,path:note.path,name:note.name,folder:folderOf(note.path),icon:book.icons?.[note.path]||null,modified:note.modified||0,text:note.text});
+  const item={root:book.root,notebook:book.name,current:!!book.current,path:note.path,name:note.name,folder:folderOf(note.path),icon:book.icons?.[note.path]||null,modified:note.modified||0};
+  items.push({item,text:note.text,blocks:cache?[]:null});
  }
+ return items;
+}
+
+// Keep normalized titles, locations and body filters only for the lifetime
+// of one worker. Closing and reopening search always reads a fresh snapshot.
+export function createSearch(notebooks){
+ const items=prepare(notebooks,true),lineCache=new Map();
+ return (query,options)=>rank(items,query,{...options,lineCache});
+}
+
+export function search(notebooks,query,options){
+ return rank(prepare(notebooks),query,options);
+}
+
+function rank(items,query,{limit=40,linesPerNote=3,recent=8,lineCache}={}){
+ const tokens=tokenize(query),phrase=tokens.join(' ');
  if(!tokens.length){
-  return items.sort((a,b)=>b.modified-a.modified).slice(0,recent).map(({text,...item})=>({...item,lines:[]}));
+  return items.map(row=>row.item).sort((a,b)=>b.modified-a.modified).slice(0,recent).map(item=>({...item,lines:[]}));
  }
  const results=[];
- for(const {text,...item} of items){
-  const name=normalize(item.name),place=normalize(item.notebook+' '+item.folder.replaceAll('\\',' '));
-  const location=name+' '+place;
+ for(const row of items){
+  const {item,text}=row;
+  const name=row.name??=normalize(item.name);
+  const location=row.location??=name+' '+normalize(item.notebook+' '+item.folder.replaceAll('\\',' '));
   let score=0;
   if(name===phrase)score=100;
   else if(name.startsWith(phrase))score=80;
@@ -72,22 +138,9 @@ export function search(notebooks,query,{limit=40,linesPerNote=3,recent=8,lineCac
   const rest=tokens.filter(t=>!location.includes(t)),needed=rest.length?rest:tokens;
   const lines=[];
   if(typeof text==='string'&&text){
-   let start=0;
-   for(let i=0;start<text.length;i++){
-    const end=text.indexOf('\n',start);
-    const raw=text.slice(start,end<0?text.length:end).trimEnd();
-    start=end<0?text.length:end+1;
-    if(!raw)continue;
-    let parsed=lineCache?.get(raw);
-    if(!parsed){
-     const plain=plainLine(raw)||raw.trim(),links=raw.includes('://')?linksIn(raw):[];
-     parsed={plain,links,match:normalize(links.length?plain+' '+links.join(' '):plain)};
-     if(lineCache&&lineCache.size<50000&&raw.length<=512)lineCache.set(raw,parsed);
-    }
-    if(!all(parsed.match,needed))continue;
-    const {plain,links}=parsed;
+   for(const {line,plain,links} of matchingLines(text,needed,lineCache,row.blocks)){
     score=Math.max(score,rest.length<tokens.length?25:20);
-    if(lines.length<linesPerNote)lines.push({line:i,text:excerpt(plain,tokens),links});
+    if(lines.length<linesPerNote)lines.push({line,text:excerpt(plain,tokens),links});
     if(lines.length>=linesPerNote)break;
    }
   }

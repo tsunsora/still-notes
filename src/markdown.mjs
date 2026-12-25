@@ -1,6 +1,29 @@
 // Edits and views of Markdown source. Everything here works on plain strings, so
 // the window only applies the result. `lex` is marked's lexer.
 
+function words(text){
+ const pattern=/\S+/g;
+ let n=0;
+ while(pattern.test(text))n++;
+ return n;
+}
+
+// A local edit affects only the words touching it. Include one unchanged
+// character on each side to account for splits and joins. The caret is a
+// hint only: pasted replacements, undo and IME edits can change other text.
+export function wordCount(text,previous,caret){
+ if(previous&&Number.isInteger(caret)){
+  const old=previous.text,delta=text.length-old.length;
+  // Allow a small replacement just before the caret as well as insert/delete.
+  const start=Math.max(0,caret-Math.max(0,delta)-16),oldEnd=caret-delta;
+  if(oldEnd>=start&&oldEnd<=old.length&&text.slice(0,start)===old.slice(0,start)&&text.slice(caret)===old.slice(oldEnd)){
+   const from=Math.max(0,start-1);
+   return {text,count:previous.count-words(old.slice(from,oldEnd+1))+words(text.slice(from,caret+1))};
+  }
+ }
+ return {text,count:words(text)};
+}
+
 function tasks(tokens){
  const found=[];
  const walk=list=>{for(const token of list||[]){
@@ -17,14 +40,41 @@ const TASK=/^((?:[ \t]*>)*[ \t]*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)+\[)([ xX])\](?=[
 // look the same, so a candidate counts only if changing it flips exactly that task.
 // Returns {at, mark} or null.
 export function taskEdit(text,index,lex){
- const before=tasks(lex(text));
+ const tokens=lex(text),before=tasks(tokens);
  if(index<0||index>=before.length)return null;
- const candidates=[...text.matchAll(TASK)].map(m=>m.index+m[1].length);
- // Earlier lookalikes only push the right one later, so start at its own number.
- for(const at of candidates.slice(index)){
-  const mark=before[index]?' ':'x';
+ // Skip examples in code blocks without re-lexing the whole note for each
+ // one. Stop trusting token offsets if the lexer rewrote any source text.
+ const candidates=[];
+ let offset=0,block=0,codeEnd=0,ordinal=0,fallbackStart=index;
+ for(const m of text.matchAll(TASK)){
+  // Preserve the original search start even when code examples are filtered
+  // out. A shifted match needn't retry every earlier task in a long list.
+  if(ordinal++===index)fallbackStart=candidates.length;
+  if(m.index<codeEnd)continue;
+  while(block<tokens.length&&offset+tokens[block].raw.length<=m.index){
+   if(!text.startsWith(tokens[block].raw,offset)){block=tokens.length;break;}
+   offset+=tokens[block++].raw.length;
+  }
+  if(tokens[block]?.type==='code'&&text.startsWith(tokens[block].raw,offset)){
+   codeEnd=offset+tokens[block].raw.length;
+   continue;
+  }
+  candidates.push(m.index+m[1].length);
+ }
+ // Usually the nth remaining marker is the nth task. Mixed quotes and lists
+ // can shift it in either direction, so verify and fall back to other markers.
+ const mark=before[index]?' ':'x';
+ function verify(at){
+  if(at===undefined||text[at].toLowerCase()===mark)return null;
   const after=tasks(lex(text.slice(0,at)+mark+text.slice(at+1)));
-  if(after.length===before.length&&after.every((on,i)=>on===(i===index?!before[i]:before[i])))return {at,mark};
+  return after.length===before.length&&after.every((on,i)=>on===(i===index?!before[i]:before[i]))?{at,mark}:null;
+ }
+ const direct=verify(candidates[index]);
+ if(direct)return direct;
+ for(let i=fallbackStart;i<candidates.length;i++){
+  if(i===index)continue;
+  const edit=verify(candidates[i]);
+  if(edit)return edit;
  }
  return null;
 }
