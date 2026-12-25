@@ -76,42 +76,38 @@
       </g>
       <path class="birds" stroke="var(--birds)" stroke-width="1.6" d="M311 33q6-1 10 4 2-6 8-7m-32 15q4 0 7 3 1-4 6-5m24-24q4 0 6 3 2-4 6-4"/>
     </svg>
-    <div class="date-line"><span data-icon="calendar"></span><p id="home-date"></p></div>
     <h1 id="home-title">Home</h1>
     <div class="home-actions">
       <button id="home-new" class="primary" title="New note (Ctrl+N)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v14M3 10h14"/></svg>New note</button>
-      <button id="home-browse" aria-controls="sidebar" title="Show notes list (Ctrl+\)"><span data-icon="folder"></span>Browse notes</button>
-      <button id="home-folder" hidden><span data-icon="folder"></span>Open notebook</button>
+      <button id="home-browse" aria-controls="sidebar" title="Show notes list (Ctrl+\)">Browse notes</button>
+      <button id="home-folder" hidden>Open notebook</button>
     </div>
   </div>
   <form id="capture" autocomplete="off">
-    <span data-icon="compose"></span>
     <input id="capture-input" aria-label="Quick note" placeholder="Quick note…" spellcheck="true">
     <label class="capture-target">To <select id="capture-target" aria-label="Add to note"></select><span data-icon="down"></span></label>
     <button id="capture-add" type="submit" disabled>Add<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 4v8H4m5-5-5 5 5 5"/></svg></button>
   </form>
   <p id="capture-status" role="status"></p>
   <section id="first-note" hidden>
-    <h2>Start with a note</h2>
-    <p>Type above and press <kbd>Enter</kbd> to add a line to Inbox.</p>
-    <p id="notes-location"><span data-icon="folder"></span><span></span></p>
+    <p>Your notes will appear here.</p>
+    <p id="notes-location"></p>
   </section>
   <div class="home-grid" hidden>
     <section aria-labelledby="recent-title">
-      <h2 id="recent-title"><span data-icon="history"></span>Recent</h2>
+      <h2 id="recent-title">Recent</h2>
       <ol id="home-recent" class="home-list"></ol>
-      <p id="recent-empty" class="home-empty" hidden>No recent unpinned notes.</p>
     </section>
     <div class="home-aside">
-      <section aria-labelledby="pinned-title">
-        <h2 id="pinned-title"><span data-icon="pin"></span>Pinned</h2>
+      <section aria-labelledby="pinned-title" hidden>
+        <h2 id="pinned-title">Pinned</h2>
         <ol id="home-pinned" class="home-list"></ol>
-        <p id="pinned-empty" class="home-empty" hidden>Pin notes to keep them here.</p>
+        <button class="home-more" aria-controls="home-pinned" aria-expanded="false" hidden>Show more</button>
       </section>
-      <section aria-labelledby="upcoming-title">
-        <h2 id="upcoming-title"><span data-icon="calendar"></span>Coming up</h2>
+      <section aria-labelledby="upcoming-title" hidden>
+        <h2 id="upcoming-title">Coming up</h2>
         <ol id="home-upcoming" class="home-list"></ol>
-        <p id="upcoming-empty" class="home-empty" hidden>Add a date to a note to see it here.</p>
+        <button class="home-more" aria-controls="home-upcoming" aria-expanded="false" hidden>Show more</button>
       </section>
     </div>
   </div>
@@ -121,8 +117,8 @@
  <div class="note-location"><span data-icon="folder"></span><div id="breadcrumb"></div></div>
  <div id="note-controls" hidden>
   <div class="view-toggle" role="group" aria-label="Note view">
-    <button id="edit-mode" class="selected" aria-pressed="true" title="Write (Ctrl+E)"><span data-icon="compose"></span>Write</button>
-    <button id="preview-mode" aria-pressed="false" title="Read (Ctrl+E)"><span data-icon="book"></span>Read</button>
+    <button id="edit-mode" class="selected" aria-pressed="true" title="Write (Ctrl+E)">Write</button>
+    <button id="preview-mode" aria-pressed="false" title="Read (Ctrl+E)">Read</button>
   </div>
   <button id="outline-toggle" class="icon" type="button" aria-controls="outline" aria-expanded="true" aria-label="Hide outline" title="Hide outline" data-icon="list" hidden></button>
   <button id="note-pin" class="icon" data-icon="pin" aria-pressed="false" aria-label="Pin to Home"></button>
@@ -171,17 +167,19 @@
 <div class="icon-heading" id="settings-heading"><h2 id="settings-title">Settings</h2><button class="icon" id="settings-close" aria-label="Close settings" data-icon="x"></button></div>
  <div class="settings-body">
   <section class="settings-section" aria-labelledby="appearance-title">
-   <h3 id="appearance-title"><span data-icon="palette"></span>Appearance</h3>
-   <div class="field-label" id="theme-mode-label">Theme</div><div class="segmented" id="theme-mode" role="radiogroup" aria-labelledby="theme-mode-label"><button type="button" role="radio" data-mode="system">System</button><button type="button" role="radio" data-mode="light">Light</button><button type="button" role="radio" data-mode="dark">Dark</button></div><label class="switch-row" for="pure-black"><span class="switch-text"><span class="switch-title">Pure black</span><span class="switch-hint" id="pure-black-hint">Black surfaces in the dark theme</span></span><input type="checkbox" role="switch" id="pure-black" aria-describedby="pure-black-hint"></label>
+   <h3 id="appearance-title">Appearance</h3>
+   <div class="field-label" id="theme-mode-label">Theme</div><div class="segmented" id="theme-mode" role="radiogroup" aria-labelledby="theme-mode-label"><button type="button" role="radio" data-mode="system">System</button><button type="button" role="radio" data-mode="light">Light</button><button type="button" role="radio" data-mode="dark">Dark</button></div><label class="switch-row" for="pure-black">Pure black in dark mode<input type="checkbox" role="switch" id="pure-black"></label>
    <div class="color-label"><div class="field-label" id="seed-label">Color</div><p id="seed-name" aria-live="polite"></p></div>
    <div id="seed-grid" role="radiogroup" aria-labelledby="seed-label"></div>
    <div class="field-label" id="style-label">Color style</div><div id="style-grid" role="radiogroup" aria-labelledby="style-label"></div>
   </section>
   <div class="settings-side">
-   <section class="settings-section" id="updates-section" aria-labelledby="updates-title" hidden><div class="updates-heading"><h3 id="updates-title"><span data-icon="refresh"></span>Updates</h3><button type="button" id="update-check" hidden>Check again</button></div><div class="update-row"><div class="update-text"><div id="update-version"></div><div id="update-status" aria-live="polite"></div></div><button id="app-update" type="button"><span class="update-ring" aria-hidden="true"></span><span id="update-label"></span></button></div>
+   <section class="settings-section" id="updates-section" aria-labelledby="updates-title" hidden><div class="updates-heading"><h3 id="updates-title">Updates</h3><button type="button" id="update-check" hidden>Check again</button></div><div class="update-row"><div class="update-text"><div id="update-version"></div><div id="update-status" aria-live="polite"></div></div><button id="app-update" type="button"><span class="update-ring" aria-hidden="true"></span><span id="update-label"></span></button></div>
 <div id="update-preferences" hidden>
-<label class="switch-row" for="update-daily"><span class="switch-text"><span class="switch-title">Check daily</span><span class="switch-hint" id="update-daily-hint"></span></span><input type="checkbox" role="switch" id="update-daily" aria-label="Check daily" aria-describedby="update-daily-hint"></label>
-<label class="switch-row" for="update-automatic"><span class="switch-text"><span class="switch-title">Update automatically</span><span class="switch-hint" id="update-automatic-hint">Download in the background and install on exit.</span></span><input type="checkbox" role="switch" id="update-automatic" aria-label="Update automatically" aria-describedby="update-automatic-hint"></label>
+<label class="switch-row" for="update-daily">Check daily<input type="checkbox" role="switch" id="update-daily" aria-describedby="update-daily-hint"></label>
+<span id="update-daily-hint" hidden></span>
+<label class="switch-row" for="update-automatic" title="Download updates in the background and install on exit">Update automatically<input type="checkbox" role="switch" id="update-automatic" aria-describedby="update-automatic-hint"></label>
+<span id="update-automatic-hint" hidden>Download updates in the background and install on exit.</span>
 </div>
    </section>
    <button id="show-shortcuts" type="button">Keyboard shortcuts <kbd>F1</kbd></button>

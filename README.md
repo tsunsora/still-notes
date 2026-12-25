@@ -53,10 +53,12 @@ Prefer a portable copy? Follow the [development steps](#development), run `npm r
 
 Choose **New note** to create a Markdown file. **Browse notes** opens the folder list. In an empty notebook, **Open notebook** lets you switch to an existing collection.
 
-- **Quick capture** adds one line to **Inbox** or a pinned note. Choose the destination, type your thought, then press `Enter`. Click the note name in the confirmation to open it. Still Notes keeps unsubmitted drafts separate for each notebook while the app is open.
-- **Recent** shows up to six recently changed notes that aren’t pinned, with a short preview and time of last edit.
+- **Quick capture** adds one line to **Inbox** or a pinned note. The destination picker appears when you pin another note. Type your thought, then press `Enter`. Click the note name in the confirmation to open it. Still Notes keeps unsubmitted drafts separate for each notebook while the app is open.
+- **Recent** shows up to six recently changed notes that aren’t pinned, with a short preview. Hover over a note to see its path and last edit time.
 - **Pinned** keeps frequently used notes close at hand. Hover over a recent note or focus it with the keyboard to reveal the pin. You can also pin or unpin an open note from its toolbar. The same action is available in the note and tab menus.
 - **Coming up** lists dated lines from a week ago onward, soonest first. Try `Dec 5th`, `October 17th 2027`, `Aug 23, 2031`, `5 March`, `2027-01-03`, or `1/3/2027`. A date without a year means its next occurrence unless it just passed. Finished tasks (`- [x]`) are left out. Click an entry to jump to that line in its note.
+
+Pinned and Coming up each show four entries at first. Choose **Show more** to see the rest of your pins or up to eight dated lines.
 
 ### Write and organize
 

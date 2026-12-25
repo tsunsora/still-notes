@@ -21,9 +21,9 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
   const initial=await page.evaluate(()=>window.still['update-state']());
   assert.equal(initial.ok,true);const state=initial.value;
   assert.equal(state.status,'idle');assert.equal(state.reason,'');assert.equal(state.message,'');
-  const versionLabel='v'+state.currentVersion,button=page.locator('#app-update');
+  const button=page.locator('#app-update');
   await page.locator('#settings').click();await button.waitFor();assert.equal(await page.locator('#update-label').textContent(),'Check for updates');
-  assert.equal(await button.getAttribute('aria-label'),`Still Notes ${versionLabel} · Check for updates`);
+  assert.equal(await button.getAttribute('aria-label'),`Check for updates`);
   // The first automatic check runs 10 s after start.
   for(let i=0;(await page.evaluate(()=>window.still['update-state']())).value.status!=='current';i++){assert(i<300,'The automatic check never finished');await page.waitForTimeout(100);}
   assert.equal(feed.checks(),1);assert.equal((await page.evaluate(()=>window.still['update-state']())).value.background,true);

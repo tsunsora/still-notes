@@ -12,12 +12,12 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
    const feed=await serveUpdates(),{data,root}=await profile(relaunch?'restart':'close'),log=path.join(data,'installation.json');
    const app=await open({STILL_TEST_DATA:data,...feed.env(log)});
    try{
-    const page=app.page,versionLabel='v'+(await app.call('update-state')).value.currentVersion;
+    const page=app.page;
     await page.locator('#settings').click();
     if(!relaunch)await page.locator('#update-automatic').check();
-    await page.getByRole('button',{name:`Still Notes ${versionLabel} · Check for updates`,exact:true}).click();
-    if(relaunch)await page.getByRole('button',{name:`Still Notes ${versionLabel} · Download`,exact:true}).click();
-    await page.getByRole('button',{name:`Still Notes ${versionLabel} · Restart to update`,exact:true}).waitFor();
+    await page.getByRole('button',{name:`Check for updates`,exact:true}).click();
+    if(relaunch)await page.getByRole('button',{name:`Download`,exact:true}).click();
+    await page.getByRole('button',{name:`Restart to update`,exact:true}).waitFor();
     assert.equal(await page.locator('#update-label').textContent(),'Restart to update');
     // The verified installer is cached in the profile's updates folder.
     assert.equal(crypto.createHash('sha512').update(await fs.readFile(feed.installer(data))).digest('base64'),feed.info.files[0].sha512);

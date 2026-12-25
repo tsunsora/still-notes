@@ -32,10 +32,10 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
 
   // Home lists dated lines soonest first without their dates, skipping finished tasks.
   await page.locator('#home-upcoming .home-row').nth(2).waitFor();
-  const upcoming=await page.locator('#home-upcoming .home-row').evaluateAll(rows=>rows.map(r=>[r.querySelector('.home-badge').textContent,r.querySelector('.home-primary').textContent,r.querySelector('.home-secondary').textContent]));
+  const upcoming=await page.locator('#home-upcoming .home-row').evaluateAll(rows=>rows.map(r=>[r.querySelector('.home-day').textContent,r.querySelector('.home-primary').textContent,r.querySelector('.home-secondary').textContent]));
   assert.deepEqual(upcoming.map(r=>r.slice(1)),[['Gift for Sam','Gifts'],['Music renews','Subscriptions'],['Domain ends','Subscriptions']]);
   assert.deepEqual(upcoming.slice(0,2).map(r=>r[0]),['Today','In 2 days']);
-  assert.equal(await page.locator('#pinned-empty').isVisible(),true);
+  assert.equal(await page.locator('#pinned-title').isHidden(),true);
   assert.equal(await page.locator('#home-recent .home-row').count(),3);
 
   const targets=await page.locator('#home-recent li').first().evaluate(item=>{
@@ -108,8 +108,25 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
   // Moving a note to the Recycle Bin closes its tab and drops its pin.
   await page.locator('.note-tab').nth(1).click({button:'right'});await page.getByRole('menuitem',{name:'Move to Recycle Bin'}).click();await page.locator('#modal-submit').click();
   await page.waitForFunction(()=>document.querySelectorAll('.note-tab').length===1);
-  await page.locator('#pinned-empty').waitFor();
+  await page.locator('#pinned-title').waitFor({state:'hidden'});
   assert.deepEqual((await app.call('init')).value.pins,[]);
+  assert(await page.locator('#capture-target').isHidden());
+  assert.equal(await page.locator('#capture-input').getAttribute('aria-label'),'Add a line to Inbox');
+
+  // Long lists start short and keyboard focus moves to the first revealed date.
+  await fs.writeFile(path.join(root,'Schedule.md'),Array.from({length:6},(_,i)=>'Walk on '+day(i+3)).join('\n'));
+  await page.keyboard.press('F5');
+  const more=page.locator('[aria-controls="home-upcoming"]');
+  const entries=page.locator('#home-upcoming .home-row:visible');
+  await more.waitFor();
+  assert.equal(await entries.count(),4);
+  await more.press('Enter');
+  assert.equal(await entries.count(),7);
+  assert(await entries.nth(4).evaluate(el=>el===document.activeElement));
+  assert.equal(await more.getAttribute('aria-expanded'),'true');
+  await more.click();
+  assert.equal(await entries.count(),4);
+  assert.equal(await more.getAttribute('aria-expanded'),'false');
   assert.deepEqual(errors,[]);
   await page.locator('#close').click();await app.waitExit();
   console.log('PASS: Home lists dated lines, opens them at the line, pins from a tab, captures to Inbox and pinned notes, Ctrl+Tab/Ctrl+W/Alt+Home/middle click, tabs follow renames and removals, and tabs and the view survive restarts.');

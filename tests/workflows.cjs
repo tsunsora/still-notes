@@ -22,6 +22,7 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
   };
   // Start in an empty notebook. A draft belongs to the notebook it was typed in.
   await $('#first-note').waitFor();assert(await $('#capture-add').isDisabled());
+  assert(await $('#capture-target').isHidden(),'Only Inbox is available');
   await $('#capture-input').fill('Keep this for later');await switchTo('Other');
   assert.equal(await $('#capture-input').inputValue(),'');
   await switchTo('Notes');assert.equal(await $('#capture-input').inputValue(),'Keep this for later');
@@ -79,7 +80,7 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
   await $('#note-pin').click();await $('#note-pin[aria-pressed=true]').waitFor();
   await $('#home-tab').click();await $('#home-pinned .home-row').waitFor();
   assert.deepEqual(await $('#capture-target option').allTextContents(),['Inbox','Field journal']);
-  await $('#home-pinned .pin-toggle').focus();await page.keyboard.press('Enter');await $('#pinned-empty').waitFor();
+  await $('#home-pinned .pin-toggle').focus();await page.keyboard.press('Enter');await $('#pinned-title').waitFor({state:'hidden'});
   assert.equal(await $('#home-recent .pin-toggle').first().getAttribute('aria-pressed'),'false');
   await $('#home-recent .pin-toggle').first().click();await $('#home-pinned .home-row').waitFor();
   await $('#home-browse').click();await $('#browse-toggle[aria-pressed=true]').waitFor();

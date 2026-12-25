@@ -20,6 +20,7 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
   const versionLabel='v'+require('../package.json').version;
   // Updates live in Settings, opened from the title bar.
   await page.locator('#titlebar #settings').click();await page.locator('#updates-section').waitFor();
+  assert.equal(await page.locator('#app-update').getAttribute('aria-describedby'),'update-version update-status');
   assert.equal(await page.locator('#update-version').textContent(),`Still Notes ${versionLabel}`);
   assert.match(await page.locator('#update-label').textContent(),/^(Check for updates|Unavailable)$/);
   await page.keyboard.press('Escape');await page.locator('#settings-dialog').waitFor({state:'hidden'});
@@ -35,7 +36,7 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
   // A failed automatic (background) check stays quiet: the button still offers a check.
   await page.locator('#settings').click();await page.locator('#settings-dialog').waitFor();
   for(let i=0;(await app.call('update-state')).value.status!=='error';i++){assert(i<300,'The automatic check never ran');await page.waitForTimeout(100);}
-  await page.getByRole('button',{name:`Still Notes ${versionLabel} · Check for updates`,exact:true}).waitFor();
+  await page.getByRole('button',{name:`Check for updates`,exact:true}).waitFor();
   assert.equal(await page.locator('#update-label').textContent(),'Check for updates');
   assert.equal(await page.locator('#toast').isVisible(),false);
   // A check only offers the signed release. Hold the explicit download at 37%.
@@ -43,22 +44,22 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
   assert.equal(await page.locator('#update-automatic').isChecked(),false);
   feed.failing=false;feed.holdAt(0.37);
   await page.locator('#app-update').click();
-  await page.getByRole('button',{name:`Still Notes ${versionLabel} · Download`,exact:true}).waitFor();
+  await page.getByRole('button',{name:`Download`,exact:true}).waitFor();
   assert.equal(feed.requests.some(url=>url.endsWith('.exe')),false);
   assert.match(await page.locator('#update-daily-hint').textContent(),/Last checked/);
   await page.locator('#app-update').click();
-  await page.getByRole('button',{name:`Still Notes ${versionLabel} · Downloading update · 37%`,exact:true}).waitFor();assert.equal(await page.locator('#app-update').isDisabled(),true);
+  await page.getByRole('button',{name:`Downloading update 37%`,exact:true}).waitFor();assert.equal(await page.locator('#app-update').isDisabled(),true);
   assert.equal(await page.locator('#update-label').textContent(),'37%');
   assert(await page.locator('#update-label').isVisible(),'The percentage stays visible beside the progress ring');
   feed.release();
-  await page.getByRole('button',{name:`Still Notes ${versionLabel} · Restart to update`,exact:true}).waitFor();
+  await page.getByRole('button',{name:`Restart to update`,exact:true}).waitFor();
   assert.equal(await page.locator('#update-label').textContent(),'Restart to update');
   assert.match(await page.locator('#update-status').textContent(),/99\.0\.0 is ready/);
   assert.doesNotMatch(await page.locator('#update-status').textContent(),/when you close/);
   assert.match(await page.locator('#app-update').getAttribute('title'),/Still Notes 99\.0\.0/);
   assert.equal(await page.locator('#settings.has-update').count(),1);
   await page.keyboard.press('Escape');await page.locator('#settings-dialog').waitFor({state:'hidden'});
-  assert.equal(await page.getByRole('button',{name:'Settings · Update ready'}).count(),1);
+  assert.equal(await page.getByRole('button',{name:'Settings with update ready'}).count(),1);
   // A conflicting disk edit must block both restart and normal close.
   await fs.writeFile(note,'External edit');
   await page.locator('#editor').fill('Keep my unsaved edit');await page.locator('#settings').click();await page.locator('#app-update').click();

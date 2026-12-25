@@ -540,7 +540,6 @@ let homeLoad=null,captureTimer,captureWrite=null;
 let homeCache=new Map(),homeDay='',recentNotes=[];
 function notePaths(){return new Set(flatten().filter(n=>n.type==='note').map(n=>n.path));}
 function folderLabel(path){return parentOf(path).replaceAll('\\',' / ');}
-function ago(ms){const minutes=Math.round((Date.now()-ms)/60000);if(minutes<1)return 'Just now';if(minutes<60)return `${minutes} min ago`;const hours=Math.round(minutes/60);if(hours<24)return `${hours} h ago`;const days=Math.round(hours/24);if(days===1)return 'Yesterday';if(days<7)return `${days} days ago`;return new Date(ms).toLocaleDateString('en-US',{month:'short',day:'numeric',...(new Date(ms).getFullYear()!==new Date().getFullYear()?{year:'numeric'}:{})});}
 function firstLine(note){
  for(const [raw] of (note.text||'').matchAll(/[^\r\n]+/g)){
   const line=plainLine(raw);
@@ -553,39 +552,53 @@ function pinState(button,path){
  const pinned=state.pins.includes(path);
  button.setAttribute('aria-pressed',pinned);
  button.title=pinned?'Unpin from Home':'Pin to Home';
- button.setAttribute('aria-label',button.title+' · '+displayName(path));
+ button.setAttribute('aria-label',(pinned?'Unpin ':'Pin ')+displayName(path)+(pinned?' from Home':' to Home'));
 }
-function fillList(list,empty,rows){
- list=$(list);list.replaceChildren();$(empty).hidden=rows.length>0;
+function setSummary(list,expanded){
+ const more=list.nextElementSibling;
+ if(!more)return;
+ more.hidden=list.children.length<=4;
+ if(more.hidden)expanded=false;
+ more.setAttribute('aria-expanded',String(expanded));
+ more.textContent=expanded?'Show less':'Show more';
+ more.setAttribute('aria-label',more.textContent+(list.id==='home-pinned'?' pinned notes':' dates'));
+ for(const [i,item] of [...list.children].entries())item.hidden=i>=4&&!expanded;
+}
+for(const more of document.querySelectorAll('.home-more')){
+ more.onclick=()=>{
+  const list=more.previousElementSibling,expand=more.getAttribute('aria-expanded')!=='true';
+  setSummary(list,expand);
+  if(expand)list.children[4].querySelector('button').focus();
+  else more.scrollIntoView({block:'nearest'});
+ };
+}
+function fillList(selector,rows){
+ const list=$(selector);
+ list.replaceChildren();
+ list.parentElement.hidden=!rows.length;
  for(const row of rows){
   const item=document.createElement('li'),button=document.createElement('button');
   button.type='button';button.className='home-row';
-  const glyph=document.createElement('span');
-  if(row.date){
-   glyph.className='home-day'+(row.days===0?' today':'');
-   const month=document.createElement('small');
-   month.textContent=row.date.toLocaleDateString('en-US',{month:'short'});
-   glyph.append(month,String(row.date.getDate()));
-   glyph.setAttribute('aria-hidden','true');
-  }else{
-   glyph.className='home-icon';glyph.innerHTML=icon(state.icons?.[row.path]||'note');
+  const custom=state.icons?.[row.path];
+  if(custom&&!row.date){
+   const glyph=document.createElement('span');glyph.className='home-icon';glyph.innerHTML=icon(custom);button.append(glyph);
   }
   const text=document.createElement('span');text.className='home-row-text';
   const primary=document.createElement('span');primary.className='home-primary';primary.textContent=row.primary;text.append(primary);
-  if(row.badge){
-   const detail=document.createElement('span');detail.className='home-detail';
-   const badge=document.createElement('span');badge.className='home-badge'+(row.days>=0&&row.days<7?' soon':'');badge.textContent=row.badge;
-   const source=document.createElement('span');source.className='home-secondary';source.textContent=row.secondary;
-   detail.append(badge,' · ',source);text.append(detail);
-  }else if(row.secondary){
+  if(row.secondary){
    const secondary=document.createElement('span');secondary.className='home-secondary';secondary.textContent=row.secondary;text.append(secondary);
   }
-  button.append(glyph,text);button.title=row.title||row.path.replace(/\.md$/i,'');button.onclick=attempt(row.open);
+  button.append(text);
+  if(row.date){
+   const time=document.createElement('time');
+   time.className='home-day'+(row.days===0?' today':'');
+   time.textContent=row.label;
+   time.dateTime=row.date.toLocaleDateString('sv-SE');
+   button.append(time);
+  }
+  button.title=row.title||row.path;button.onclick=attempt(row.open);
   button.oncontextmenu=e=>showMenu(e,{path:row.path,name:displayName(row.path),type:'note'});
   item.append(button);
-  if(row.time){
-   const time=document.createElement('span');time.className='home-time';time.textContent=row.time;button.append(time);
-  }
   if(!row.date){
    const pin=document.createElement('button');pin.className='pin-toggle';pin.type='button';pin.dataset.path=row.path;
    pin.innerHTML=icon('pin');pinState(pin,row.path);
@@ -602,6 +615,7 @@ function fillList(list,empty,rows){
   }
   list.append(item);
  }
+ setSummary(list,list.nextElementSibling?.getAttribute('aria-expanded')==='true');
 }
 function renderCaptureTargets(notes){
  const select=$('#capture-target');
@@ -614,6 +628,10 @@ function renderCaptureTargets(notes){
  }));
  captureTarget=options.some(o=>o[0]===captureTarget)?captureTarget:inbox;
  select.value=captureTarget;
+ const input=$('#capture-input'),onlyInbox=options.length===1;
+ $('.capture-target').hidden=onlyInbox;
+ input.placeholder=onlyInbox?'Add a line to Inbox…':'Quick note…';
+ input.setAttribute('aria-label',onlyInbox?'Add a line to Inbox':'Quick note');
 }
 // One quiet placeholder for a cold list. Warm refreshes keep the real rows.
 function listLoader(list){
@@ -627,12 +645,11 @@ function listLoader(list){
 }
 const homeLoading=listLoader($('#home-recent'));
 async function renderHome(){
- $('#home-date').textContent=new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
  $('#home-title').textContent=state.name||'Home';$('#home-title').title=state.name||'Home';
  const paths=notePaths(),empty=!paths.size;
  $('#home-folder').hidden=!empty;$('#home-browse').hidden=empty;
  $('#first-note').hidden=!empty;$('.home-grid').hidden=empty;
- $('#notes-location span:last-child').textContent=state.root;$('#notes-location').title=state.root;
+ $('#notes-location').textContent=state.root;$('#notes-location').title=state.root;
  renderCaptureTargets(paths);
  const today=new Date(),day=today.toDateString();
  const previous=homeDay===day?homeCache:new Map();
@@ -662,8 +679,8 @@ async function renderHome(){
  // Keep metadata for six rows plus up to 24 excluded pins, never the bodies.
  recentNotes=notes.sort((a,b)=>b.modified-a.modified).slice(0,30).map(({name,path,modified})=>({name,path,modified}));
  dates.sort((a,b)=>a.date-b.date||a.name.localeCompare(b.name)||a.line-b.line);
- fillList('#home-upcoming','#upcoming-empty',dates.slice(0,8).map(item=>({
-  date:item.date,days:item.days,badge:item.label,primary:item.title,title:item.text,secondary:item.name,path:item.path,
+ fillList('#home-upcoming',dates.slice(0,8).map(item=>({
+  date:item.date,days:item.days,label:item.label,primary:item.title,title:item.text,secondary:item.name,path:item.path,
   open:async()=>{await openNote(item.path);revealSearchLine({line:item.line,text:item.text},[]);}
  })));
  renderPins(paths);
@@ -671,11 +688,11 @@ async function renderHome(){
 function renderPins(paths){
  const pins=new Set(state.pins);
  const recent=recentNotes.filter(n=>!pins.has(n.path)).slice(0,6);
- fillList('#home-recent','#recent-empty',recent.map(({name,path,modified})=>({
+ fillList('#home-recent',recent.map(({name,path,modified})=>({
   primary:name,secondary:homeCache.get(path).preview||folderLabel(path)||(homeCache.get(path).empty?'Empty note':'Markdown note'),
-  time:ago(modified),path,open:()=>openNote(path)
+  title:path+'\nEdited '+new Date(modified).toLocaleString(),path,open:()=>openNote(path)
  })));
- fillList('#home-pinned','#pinned-empty',state.pins.filter(p=>paths.has(p)).map(p=>({
+ fillList('#home-pinned',state.pins.filter(p=>paths.has(p)).map(p=>({
   primary:displayName(p),secondary:folderLabel(p),title:homeCache.get(p)?.preview||p,path:p,open:()=>openNote(p)
  })));
 }
@@ -723,6 +740,7 @@ async function togglePin(path){
  }else if(state.root){
   const paths=notePaths();
   renderCaptureTargets(paths);
+  if(!removing&&state.pins.length>4)$('#home-pinned + .home-more').setAttribute('aria-expanded','true');
   renderPins(paths);
   const added=$('#home-pinned li:last-child');
   if(!removing&&added)enter(added,0,-5);
@@ -797,7 +815,7 @@ $('#repositories-dialog').addEventListener('cancel',event=>{
 });
 $('#repositories-close').onclick=()=>$('#repositories-dialog').close();
 $('#repository-add').onclick=()=>repositoryAction(async()=>{await choose();$('#repositories-dialog').close();});
-function modal({title,description='',prefix='',value='',submit='Create',cancel='Cancel',alternate='',folders=null,confirm=false,onSubmit=null}){return new Promise(resolve=>{
+function modal({title,description='',prefix='',value='',submit,cancel='Cancel',alternate='',folders=null,confirm=false,onSubmit=null}){return new Promise(resolve=>{
  const d=$('#modal');if(d.open){resolve(null);return;}
  $('#modal-title').textContent=title;$('#modal-description').textContent=description;$('#modal-description').hidden=!description;$('#modal-input').value=value;$('#modal-field').hidden=!!folders||confirm;$('#modal-prefix').textContent=prefix;$('#modal-prefix').hidden=!prefix;$('#modal-select').hidden=!folders;$('#modal-submit').textContent=submit;$('#modal-cancel').textContent=cancel;$('#modal-alternate').textContent=alternate;$('#modal-alternate').hidden=!alternate;$('#modal-alternate').onclick=()=>finish('alternate');$('#modal-submit').classList.toggle('danger',confirm&&/Recycle|Remove|Reload/.test(submit));$('#modal-error').hidden=true;
  if(folders){$('#modal-select').replaceChildren();for(const p of folders){const o=document.createElement('option');o.value=p;o.textContent=p?p.replaceAll('\\',' / '):state.name+' (root)';$('#modal-select').append(o);}}
@@ -815,7 +833,7 @@ async function create(type,parent=selectedFolder){
  await flush();if(parent&&!flatten().some(n=>n.path===parent&&n.type==='folder'))parent='';
  const siblings=parent?flatten().find(n=>n.path===parent).children:state.tree;
  const stem=type==='note'?'Untitled':'New folder';let suggested=stem;let number=2;while(siblings.some(n=>n.name.toLowerCase()===suggested.toLowerCase()))suggested=stem+' '+number++;
- const result=await modal({title:type==='folder'?'New folder':'New note',prefix:(parent?parent.replaceAll('\\',' / '):state.name)+' /',value:suggested,onSubmit:name=>api('create',parent,name,type)});
+ const result=await modal({title:type==='folder'?'New folder':'New note',submit:type==='folder'?'Create folder':'Create note',prefix:(parent?parent.replaceAll('\\',' / '):state.name)+' /',value:suggested,onSubmit:name=>api('create',parent,name,type)});
  if(result===null)return;state.tree=result.tree;if(parent)expanded.add(parent);
  if(type==='note'){showMode('edit');await openNote(result.path);editor.focus();}
   else{selectedFolder=result.path;expanded.add(result.path);renderTree();scheduleSessionSave();}
@@ -1193,7 +1211,11 @@ async function restoreWorkspace(next){
   $('#capture-input').value=draft?.text||'';captureTarget=draft?.target||'';
   clearTimeout(captureTimer);$('#capture-status').replaceChildren();captureReady();
   homeLoading(false);
-  for(const hint of document.querySelectorAll('.home-empty'))hint.hidden=true;
+  for(const more of document.querySelectorAll('.home-more')){
+   more.setAttribute('aria-expanded','false');
+   more.parentElement.hidden=true;
+  }
+  $('#home-recent').parentElement.hidden=false;
   homeLoad=null;homeScroll=0;homeCache=new Map();recentNotes=[];
   for(const list of document.querySelectorAll('.home-list'))list.replaceChildren();
  }
@@ -1304,53 +1326,56 @@ function updateWindowControls(state){const maximized=state.maximized;const butto
 window.stillEvents.windowState(updateWindowControls);
 
 // A remembered release needs a fresh signature check before it can be downloaded.
-let updateState={status:'idle'},installingUpdate=false,savingUpdatePrefs=false,confirmedUntil=0;
+let updateState={status:'idle'},installingUpdate=false,savingUpdatePrefs=false;
 function renderUpdate(next){
  updateState=next;
  const button=$('#app-update'),status=installingUpdate?'installing':next.status==='error'&&next.background?'idle':next.status;
- const confirmed=status==='current'&&Date.now()<confirmedUntil,development=next.reason==='development';
+ const development=next.reason==='development';
  const versionLabel=`v${next.currentVersion}`,version=`Version ${next.version}`;
  const disabledText=development?'Updates are off in development builds.':next.reason==='mismatch'
   ?'This copy doesn’t match the Windows installation. Open the installed copy or reinstall Still Notes.'
   :'Use the Windows installer to enable in-app updates.';
  const label={
-  idle:'Check for updates',checking:'Checking…',current:confirmed?'Up to date':'Check again',
+  idle:'Check for updates',checking:'Checking…',current:'Check again',
   known:'Check again',available:'Download',downloading:`${next.percent}%`,ready:'Restart to update',
   installing:'Installing…',error:'Try again',disabled:development?'Unavailable':'Open releases'
  };
  const details={
-  idle:'Check GitHub for a newer version.',checking:'Checking for updates…',current:'Still Notes is up to date.',
+  idle:'',checking:'',current:'Up to date',
   known:next.failedInstall?`${version} didn’t install. Check again to retry.`:`${version} was found. Check again to verify it.`,
   available:next.message||(next.failedInstall?`${version} didn’t install. Download it again to retry.`:`${version} is available.`),
   downloading:`Downloading version ${next.version}…`,
   ready:next.failedInstall?`${version} didn’t install. Restart to try again.`:next.automatic
-   ?`${version} is ready. It will install when you close Still Notes.`:`${version} is ready. Restart to install it.`,
-  installing:'Installing update…',error:next.message||'Couldn’t check for updates.',disabled:disabledText
+   ?`${version} is ready. It will install when you close Still Notes.`:`${version} is ready.`,
+  installing:'',error:next.message||'Couldn’t check for updates.',disabled:disabledText
  };
- const action={current:'Up to date · Check again',downloading:`Downloading update · ${next.percent}%`,error:'Retry update check'}[status]||label[status];
+ const action=status==='downloading'?'Downloading update '+next.percent+'%':label[status];
  $('#updates-section').hidden=!next.currentVersion;
  $('#update-version').textContent=`Still Notes ${versionLabel}`;
  $('#update-status').textContent=details[status];
  $('#update-label').textContent=label[status];
- button.dataset.status=confirmed?'confirmed':status;
+ button.dataset.status=status;
+ button.hidden=development;
  button.style.setProperty('--progress',(status==='installing'?100:next.percent||0)+'%');
  button.disabled=['checking','downloading','installing'].includes(status)||development||savingUpdatePrefs;
  button.classList.toggle('primary',['available','ready','installing'].includes(status));
- button.setAttribute('aria-label',`Still Notes ${versionLabel} · ${action}`);
+ button.setAttribute('aria-label',action);
+ button.setAttribute('aria-describedby','update-version update-status');
  button.title=status==='ready'?`Restart to install Still Notes ${next.version}.`:action;
  $('#update-check').hidden=!['available','ready'].includes(status);
  $('#update-check').disabled=savingUpdatePrefs;
  $('#update-preferences').hidden=status==='disabled';
  $('#update-daily-hint').textContent=next.lastChecked
   ?'Last checked '+new Date(next.lastChecked).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})
-  :'Look for updates once a day.';
+  :'';
+ $('#update-daily').parentElement.title=$('#update-daily-hint').textContent;
  for(const key of ['daily','automatic']){
   const input=$('#update-'+key);
   input.checked=!!next[key];input.disabled=savingUpdatePrefs||status==='installing';
  }
  const notice=['known','available','ready'].includes(status);
  $('#settings').classList.toggle('has-update',notice);
- $('#settings').setAttribute('aria-label',notice?(status==='ready'?'Settings · Update ready':'Settings · Update available'):'Settings');
+ $('#settings').setAttribute('aria-label',notice?(status==='ready'?'Settings with update ready':'Settings with update available'):'Settings');
 }
 window.stillEvents.updateState(renderUpdate);
 async function readUpdateState(){
@@ -1380,7 +1405,6 @@ for(const key of ['daily','automatic']){
 }
 async function requestUpdate(command){
  const next=await api(command);
- if(next.status==='current'){confirmedUntil=Date.now()+2500;setTimeout(()=>renderUpdate(updateState),2600);}
  renderUpdate(next);if(next.status==='error'&&!$('#settings-dialog').open)toast(next.message);
 }
 $('#update-check').onclick=attempt(()=>requestUpdate('check-updates'));
@@ -1418,7 +1442,6 @@ function renderAppearance(){
  const value=currentAppearance(),dark=isDark(value);
  $('#theme-mode').querySelectorAll('button').forEach(b=>radio(b,'',b.dataset.mode===value.mode));
  const pureBlack=$('#pure-black');pureBlack.checked=value.pureBlack===true;pureBlack.disabled=!dark;
- $('#pure-black-hint').textContent=dark?'Black surfaces in the dark theme':'Available in the dark theme';
  const grid=$('#seed-grid'),accent=currentAccent();
  const seeds=[...(accent?[{id:'accent',name:'Windows accent',color:accent}]:[]),...presets.map(p=>({...p,color:p.id}))];
  // Keep focused buttons in place, including when Windows changes its accent.
