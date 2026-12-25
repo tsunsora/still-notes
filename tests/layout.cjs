@@ -36,6 +36,9 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
   assert(await $('.tree-row.active .label').evaluate(el=>el.clientWidth>=40),'The deepest note still has a legible label');
   await $('#sidebar-resize').press('End');
   await checkFit(['#titlebar','#note-header','#note-controls','#format-bar','#writing-area','footer']);
+  const folder=$('#breadcrumb span:last-child');
+  assert.equal(await folder.textContent(),'Trains');
+  assert(await folder.evaluate(el=>el.clientWidth>=el.scrollWidth),'The containing folder stays visible ahead of long ancestors');
   const gaps=await $('#note-controls').evaluate(el=>{
    const buttons=[...el.children].filter(b=>b.getClientRects().length).map(b=>b.getBoundingClientRect());
    return buttons.slice(1).map((b,i)=>b.left-buttons[i].right);
@@ -95,6 +98,17 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
   await key('ArrowDown');await key('Enter');await focus('#editor');
   await page.waitForFunction(()=>!document.querySelector('#search-results').childElementCount);
   assert.equal(await page.evaluate(()=>document.activeElement.id),'editor');
+  // A wide search field and a long notebook name used to hide the beginning
+  // of the selected tab at the two title-bar breakpoints.
+  for(const width of [798,957,1000]){
+   await resize(width,520);
+   await page.waitForFunction(()=>{
+    const strip=document.querySelector('#open-tabs').getBoundingClientRect();
+    const tab=document.querySelector('.note-tab.selected').getBoundingClientRect();
+    return tab.left>=strip.left-1&&tab.right<=strip.right+1;
+   },null,{timeout:2500});
+  }
+  await resize(680,480);
   await page.emulateMedia({reducedMotion:'no-preference'});
   const shift=await page.evaluate(()=>{
    const top=document.querySelector('#editor').getBoundingClientRect().top;

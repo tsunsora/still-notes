@@ -387,8 +387,17 @@ async function relocate(old,change){
 }
 function showLocation(){
  $('#note-title').value=displayName(active);
- $('#breadcrumb').textContent=[state.name,folderLabel(active)].filter(Boolean).join('  /  ');
- $('#breadcrumb').title=active;
+ // Keep the containing folder visible when the full path won't fit.
+ const path=[state.name,...parentOf(active).split('\\')].filter(Boolean);
+ const folder=document.createElement('span'),crumb=$('#breadcrumb');
+ folder.textContent=path.pop()||'';
+ crumb.replaceChildren(folder);
+ if(path.length){
+  const ancestors=document.createElement('span');
+  ancestors.textContent=path.join('  /  ');
+  crumb.prepend(ancestors);
+ }
+ crumb.title=active;
  $('.note-location').classList.toggle('at-root',!parentOf(active));
 }
 async function openNote(rel,{reveal=true,preserveView=false,discard=false}={}){
@@ -468,23 +477,30 @@ function renderTabs(){
 }
 // The overflow menu keeps every tab reachable when the title bar fills up.
 const strip=$('#open-tabs'),overflow=$('#tab-overflow');
-function tabEdges(){
- strip.classList.toggle('more-left',strip.scrollLeft>1);
- strip.classList.toggle('more-right',strip.scrollLeft+strip.clientWidth<strip.scrollWidth-1);
-}
-strip.addEventListener('scroll',tabEdges,{passive:true});
 function fitTabs(){
- const gap=parseFloat(getComputedStyle($('#titlebar')).columnGap);
- const available=strip.clientWidth+(overflow.hidden?0:overflow.offsetWidth+gap);
- overflow.hidden=strip.scrollWidth<=available+1;
- if(!active)strip.scrollLeft=0;
- strip.querySelector('.selected')?.scrollIntoView({block:'nearest',inline:'nearest'});
- tabEdges();
+ const style=getComputedStyle(strip),gap=parseFloat(style.columnGap);
+ const padding=parseFloat(style.paddingLeft)+parseFloat(style.paddingRight);
+ const min=parseFloat(style.getPropertyValue('--tab-min'));
+ const capacity=width=>Math.max(1,Math.floor((width-padding+gap)/(min+gap)));
+ // Test the space without the menu first so showing it cannot cause a resize loop.
+ const reserved=overflow.hidden?0:overflow.offsetWidth+parseFloat(getComputedStyle($('#titlebar')).columnGap);
+ const paged=tabs.length>capacity(strip.clientWidth+reserved);
+ overflow.hidden=!paged;
+ strip.classList.toggle('paged',paged);
+ if(!paged)return;
+ const columns=capacity(strip.clientWidth);
+ strip.style.setProperty('--columns',columns);
+ const step=(strip.clientWidth-padding+gap)/columns;
+ const first=Math.round(strip.scrollLeft/step);
+ const selected=Math.max(0,tabs.indexOf(active));
+ strip.scrollLeft=Math.max(selected-columns+1,Math.min(first,selected))*step;
 }
 new ResizeObserver(()=>requestAnimationFrame(fitTabs)).observe(strip);
 strip.addEventListener('wheel',event=>{
- if(event.ctrlKey||event.deltaX||strip.scrollWidth<=strip.clientWidth)return;
- event.preventDefault();strip.scrollLeft+=event.deltaY;
+ if(event.ctrlKey||event.deltaX||!event.deltaY||overflow.hidden)return;
+ event.preventDefault();
+ const step=strip.children[1].offsetLeft-strip.children[0].offsetLeft;
+ strip.scrollLeft+=Math.sign(event.deltaY)*step;
 },{passive:false});
 $('#tabs').addEventListener('keydown',attempt(async e=>{
  if(e.ctrlKey||e.altKey||!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
@@ -498,7 +514,7 @@ $('#tabs').addEventListener('keydown',attempt(async e=>{
 }));
 overflow.onclick=e=>{
  const options=[['Home',showHome,'home'],...tabs.map(path=>[
-  path.replace(/\.md$/i,'').replaceAll('\\',' / '),()=>path===active?null:openNote(path,{reveal:false}),state.icons?.[path]||'note'
+  displayName(path),()=>path===active?null:openNote(path,{reveal:false}),state.icons?.[path]||'note',null,folderLabel(path)
  ])];
  showOptions(e,options);
 };
@@ -721,7 +737,12 @@ async function capture(){
   const status=$('#capture-status'),link=document.createElement('button');
   link.textContent=displayName(target);link.title='Open '+target;link.onclick=attempt(()=>openNote(target));
   status.replaceChildren('Added to ',link);clearTimeout(captureTimer);
-  captureTimer=setTimeout(()=>{if(!status.contains(document.activeElement))status.replaceChildren();},5000);
+  captureTimer=setTimeout(()=>{
+   // Let keyboard users follow the link even after the confirmation expires.
+   const clear=()=>{if(link.parentElement===status)status.replaceChildren();};
+   if(document.activeElement===link)link.addEventListener('blur',clear,{once:true});
+   else clear();
+  },5000);
  }finally{
   captureWrite=null;input.readOnly=false;select.disabled=false;captureReady();
   if(!active&&!document.querySelector('dialog[open]'))input.focus();
@@ -902,11 +923,18 @@ function showOptions(e,items){
  contextReturnFocus=anchor.matches('button')?anchor:anchor.querySelector('.tree-open,.tab-open')||document.activeElement;
  if(contextReturnFocus.hasAttribute('aria-haspopup'))contextReturnFocus.setAttribute('aria-expanded','true');
  const menu=$('#context');menu.replaceChildren();
+ menu.classList.toggle('tab-menu',anchor===overflow);
  for(const item of items){
   if(!item){menu.append(document.createElement('hr'));continue;}
-  const [label,fn,glyph,kind]=item,button=document.createElement('button');
+  const [label,fn,glyph,kind,folder]=item,button=document.createElement('button');
   button.innerHTML=icon(glyph);
   const text=document.createElement('span');text.textContent=label;button.append(text);
+  if(folder){
+   const location=document.createElement('small');
+   location.textContent=folder;
+   text.append(location);
+   button.setAttribute('aria-label',folder+' / '+label);
+  }
   button.setAttribute('role','menuitem');
   if(kind)button.className=kind;
   button.onclick=attempt(async()=>{hideMenu(true);await fn();});
@@ -1561,7 +1589,7 @@ function startSearch(index){
 function appendHighlighted(target,text,tokens){for(const part of highlight(text,tokens)){if(part.match){const mark=document.createElement('mark');mark.textContent=part.text;target.append(mark);}else target.append(part.text);}}
 function siteName(url){try{return new URL(url).hostname.replace(/^www\./,'');}catch{return url;}}
 function renderSearch(searchResults=[]){
- const query=$('#search-input').value,tokens=tokenize(query),list=$('#search-results');
+ const tokens=tokenize($('#search-input').value),list=$('#search-results');
  setSearchPending(false);
  searchOptions=[];list.replaceChildren();
  const count=searchResults.length;
@@ -1583,7 +1611,7 @@ function renderSearch(searchResults=[]){
   }
  }
  const empty=$('#search-empty');
- empty.textContent=searchLoad?'Searching notes…':searchResults.length?'':tokens.length?`No notes match “${query.trim()}”.`:searchIndex.some(b=>b.notes?.length)?'':'No notes to search.';
+ empty.textContent=searchLoad?'Searching notes…':searchResults.length?'':tokens.length?'No matching notes.':searchIndex.some(b=>b.notes?.length)?'':'No notes to search.';
  empty.hidden=!empty.textContent;
  setSearchActive(0,true);
  if(queuedEnter!==null&&count)chooseSearch(0,queuedEnter);

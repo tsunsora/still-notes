@@ -92,7 +92,13 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
 
   // No matches, and Escape returns focus to where it was.
   await page.locator('#editor').click();await open();await search('nothing like this');
-  assert.equal(await page.locator('#search-empty').textContent(),'No notes match “nothing like this”.');
+  assert.equal(await page.locator('#search-empty').textContent(),'No matching notes.');
+  await app.win('setBounds',{width:680,height:480});
+  const pasted='nonmatching-note-and-a-long-link'.repeat(50);
+  await search(pasted);
+  assert.equal(await page.locator('#search-input').inputValue(),pasted);
+  assert(await page.locator('#search-dialog').evaluate(el=>el.scrollHeight<=el.clientHeight+1),
+    'Pasted text must not push the search controls out of the dialog');
   await page.keyboard.press('Escape');await page.locator('#search-dialog').waitFor({state:'hidden'});
   assert.equal(await page.evaluate(()=>document.activeElement.id),'editor');
   // Ctrl+P and Ctrl+Shift+F open the same search.

@@ -1,19 +1,18 @@
-# Still Notes 2.8.0
+# Still Notes 2.9.0
 
-**[Download Still Notes 2.8.0 for Windows](https://github.com/tsunsora/still-notes/releases/download/v2.8.0/Still-Notes-2.8.0-Windows.exe)** for a new installation or manual upgrade. If you already have Still Notes, open **Settings → Updates**, check for updates, then choose **Download** and **Restart to update**.
+**[Download Still Notes 2.9.0 for Windows](https://github.com/tsunsora/still-notes/releases/download/v2.9.0/Still-Notes-2.9.0-Windows.exe)** for a new installation or manual upgrade. If you already have Still Notes, open **Settings → Updates**, check for updates, then choose **Download** and **Restart to update**.
 
-## A simpler Home
+## Tabs and folders
 
-- Empty sections stay out of the way. **Pinned** and **Coming up** each show four entries at first. Choose **Show more** to see the rest of your pins or up to eight dates.
-- Each dated line shows one date. Hover over it to read the original line, or click it to jump to the note.
-- Hover over a recent note to see its file path and last edit time.
-- Quick capture goes straight to **Inbox** when it’s the only destination. Pin another note to bring back the destination picker.
+- When you resize the window or switch notes, the tab bar keeps the active tab and its close button in view. Scrolling moves through whole tabs.
+- Open the tab list with the down arrow to see long note names in full. Folder names appear underneath to help distinguish similar notes.
+- The editor keeps the current folder visible when the notebook path is too long to fit.
 
-## Settings and editing
+## Search and quick capture
 
-- The selected theme and **Write** or **Read** mode have a clearer outline. Tabs and controls keep their size when selected.
-- Settings uses fewer borders and shorter labels. You can hover over **Check daily** to see when Still Notes last checked for updates.
+- Long searches with no results now show **No matching notes**. The full query stays in the search field, and the keyboard shortcuts remain visible.
+- If you focus the confirmation link after adding a line, it stays available until you move away. An expired confirmation then clears automatically.
 
 ## Windows downloads
 
-For manual installation, use **Still-Notes-2.8.0-Windows.exe**. The smaller `Still-Notes-Setup-2.8.0.exe` is for the in-app updater, which verifies its signature and checksum. Windows may show an unknown-publisher warning because the installers lack Authenticode certificates. Both downloads are listed in `SHA256SUMS.txt`.
+For manual installation, use **Still-Notes-2.9.0-Windows.exe**. The smaller `Still-Notes-Setup-2.9.0.exe` is for the in-app updater, which verifies its signature and checksum. Windows may show an unknown-publisher warning because the installers lack Authenticode certificates. Both downloads are listed in `SHA256SUMS.txt`.

@@ -75,11 +75,11 @@ button [data-icon]{display:flex}
 #browse-toggle{width:32px;height:32px;border-radius:10px}
 #browse-toggle[aria-pressed=true]{color:var(--text);background:var(--hover)}
 #tabs{flex:0 1 auto;min-width:0;align-self:stretch;display:flex;align-items:center;gap:6px;padding:0 2px 0 8px}
-#open-tabs{align-self:stretch;min-width:0;display:flex;gap:5px;align-items:center;overflow-x:auto;overflow-y:hidden;padding:0 2px;scrollbar-width:none}
+#open-tabs{--tab-gap:5px;--tab-min:122px;align-self:stretch;min-width:0;display:flex;gap:var(--tab-gap);align-items:center;overflow-x:auto;overflow-y:hidden;padding:0 2px;scrollbar-width:none}
 #open-tabs::-webkit-scrollbar{display:none}
-#open-tabs.more-left{--fade-start:16px}
-#open-tabs.more-right{--fade-end:16px}
-#open-tabs:is(.more-left,.more-right){mask-image:linear-gradient(to right,transparent,#000 var(--fade-start,0px),#000 calc(100% - var(--fade-end,0px)),transparent)}
+/* Overflow pages contain whole tabs, including the close button and focus ring. */
+#open-tabs.paged{scroll-snap-type:x mandatory;scroll-padding-inline:2px}
+#open-tabs.paged .note-tab{flex:0 0 calc((100% + var(--tab-gap)) / var(--columns) - var(--tab-gap));max-width:none;scroll-snap-align:start}
 .tab{position:relative;flex:0 0 auto;min-width:0;height:34px;display:flex;align-items:center;border-radius:10px;color:var(--text-2);font-size:13px;-webkit-app-region:no-drag}
 .tab:hover{background:var(--hover);color:var(--text)}
 .tab.selected{background:var(--card);color:var(--text);box-shadow:0 1px 4px #0001,0 0 0 1px var(--divider)}
@@ -89,7 +89,7 @@ button [data-icon]{display:flex}
 #tab-new{color:var(--text-2)}
 #tab-new svg{width:16px;height:16px}
 #home-tab{flex:none;gap:6px;padding:0 12px 0 10px}
-.note-tab{min-width:122px;max-width:196px}
+.note-tab{flex-shrink:1;min-width:var(--tab-min);max-width:196px}
 .tab-open{flex:1;min-width:0;height:100%;justify-content:flex-start;gap:8px;padding:0 6px 0 10px;border-radius:10px}
 .tab-open:hover{background:none}
 .tab-icon{display:flex;flex:none;color:var(--text-2)}
@@ -194,7 +194,10 @@ header{min-height:60px;flex:none;display:flex;align-items:center;gap:16px;paddin
 .note-location{flex:1;min-width:0;display:flex;align-items:center;gap:10px;color:var(--text-2)}
 .note-location [data-icon]{display:flex}
 .note-location svg.material-icon{width:17px;height:17px}
-#breadcrumb{min-width:0;font-size:13px;white-space:pre;overflow:hidden;text-overflow:ellipsis}
+#breadcrumb{display:flex;min-width:0;font-size:13px;white-space:pre}
+#breadcrumb span{overflow:hidden;text-overflow:ellipsis}
+#breadcrumb span+span{flex:none;max-width:100%}
+#breadcrumb span+span:before{content:'  /  '}
 @media(min-width:781px){.note-location.at-root{display:none}}
 #note-controls{margin-left:auto;display:flex;align-items:center;gap:8px;flex:none}
 .view-toggle{margin-right:8px}
@@ -286,7 +289,12 @@ footer{height:38px;border-top:1px solid var(--divider);flex:none;display:flex;al
 /* Menus, dialogs and the snackbar. Depth from surface steps; a soft neutral shadow only on what floats. */
 #context{position:fixed;z-index:40;width:max-content;min-width:220px;max-width:min(360px,90vw);max-height:calc(100vh - 24px);overflow:auto;padding:6px;border-radius:14px;background:var(--menu);border:1px solid var(--divider);box-shadow:0 4px 16px color-mix(in srgb,var(--md-sys-color-shadow,#000) 24%,transparent)}
 #context hr{border:0;height:1px;margin:5px 10px;background:var(--divider)}
-#context button span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#context button span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:left}
+/* The tab menu is where users can disambiguate truncated tab labels. */
+#context.tab-menu button{padding-block:6px}
+#context.tab-menu button span{white-space:normal;overflow-wrap:anywhere}
+#context.tab-menu small{display:block;font-size:12px;margin-top:2px;color:var(--text-2)}
+#context.tab-menu button:focus-visible small{color:inherit}
 #context button{width:100%;min-height:36px;justify-content:flex-start;gap:12px;padding:0 12px;border-radius:8px;font-size:13px}
 #context button svg.material-icon{width:18px;height:18px;color:var(--text-2)}
 #context button:hover{background:var(--hover)}
@@ -443,7 +451,8 @@ dialog input[role=switch]:disabled{opacity:.38;cursor:default}
  .search-trigger-label,.search-trigger kbd{display:none}
  #titlebar .search-trigger{width:34px;padding:0;justify-content:center}
  #open-folder{max-width:136px}
- .note-tab{min-width:112px;max-width:162px}
+ #open-tabs{--tab-min:112px}
+ .note-tab{max-width:162px}
  #titlebar .top-actions{padding-left:8px}
 }
 @media(max-width:780px){
